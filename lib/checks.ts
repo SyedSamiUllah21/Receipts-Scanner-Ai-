@@ -1,4 +1,4 @@
-import type { Check, ClaimFields, Extraction } from './types';
+import type { Check, ClaimFields, Extraction, ItemTable } from './types';
 
 export const money = (n: number, currency = 'AED') =>
   `${currency} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -35,6 +35,14 @@ export function parseDate(typed: string): string | null {
   if (!m) return null;
   const iso = `${m[3].padStart(4, '20')}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   return isRealDate(iso) ? iso : null;
+}
+
+/** Gives every row one cell per column, and drops empty rows. null if there is no table. */
+export function cleanTable(table: ItemTable): ItemTable | null {
+  const width = Math.max(table.columns.length, ...table.rows.map((r) => r.length));
+  const fit = (cells: string[]) => Array.from({ length: width }, (_, i) => asciiDigits(cells[i] ?? '').trim().slice(0, 200));
+  const rows = table.rows.map(fit).filter((r) => r.some(Boolean));
+  return table.columns.length > 1 && rows.length ? { columns: fit(table.columns), rows } : null;
 }
 
 /** Every detail of a claim with its label, in the order it is shown. */

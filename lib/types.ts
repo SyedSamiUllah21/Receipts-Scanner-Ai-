@@ -5,6 +5,9 @@ export type BillItem = {
   total: number | null;
 };
 
+/** The item table as printed on the bill. Every row has one cell per column. */
+export type ItemTable = { columns: string[]; rows: string[][] };
+
 /** What Gemini read from the bill. null means "not printed on the bill". */
 export type Extraction = {
   vendor: string | null;
@@ -37,6 +40,8 @@ export type Extraction = {
   advance?: number | null;
   balance?: number | null;
   handwriting?: string | null;
+  is_handwritten?: boolean;
+  item_table?: ItemTable | null;
 };
 
 export type ClaimFields = {
@@ -62,6 +67,7 @@ export type ClaimFields = {
   advance: number | null;
   balance: number | null;
   handwriting: string;
+  item_table: ItemTable | null;
 };
 
 export type Check = { id: string; level: 'ok' | 'warn'; text: string };

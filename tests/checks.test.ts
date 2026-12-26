@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asciiDigits, billAddsUp, claimFacts, doubts, dupKey, fieldErrors, isRealDate, parseDate, repairTrn, runChecks, showDate } from '../lib/checks.ts';
+import { asciiDigits, billAddsUp, claimFacts, cleanTable, doubts, dupKey, fieldErrors, isRealDate, parseDate, repairTrn, runChecks, showDate } from '../lib/checks.ts';
 import type { ClaimFields, Extraction } from '../lib/types.ts';
 
 const bill: Extraction = {
@@ -13,7 +13,7 @@ const claim: ClaimFields = {
   account: 'Petty Cash', company: 'Noble Equipment', title: 'Refreshments', vendor: 'QuickMart', bill_date: '2026-12-19',
   invoice_no: 'QM017', currency: 'AED', total: 420, vat_amount: 20, vendor_trn: '123456789012345', vehicle_no: '', generator_no: '', job_no: '',
   category: 'Other', description: 'Drinks',
-  doc_type: '', billed_to: '', vendor_phone: '', vendor_address: '', advance: null, balance: null, handwriting: '',
+  doc_type: '', billed_to: '', vendor_phone: '', vendor_address: '', advance: null, balance: null, handwriting: '', item_table: null,
 };
 const warnings = (c: ClaimFields, x: Extraction | null) => runChecks(c, x, '2026-12-25').filter((k) => k.level === 'warn').map((k) => k.id);
 
@@ -95,4 +95,12 @@ test('claim details show a zero balance, and cope with claims saved before a fie
   assert.equal(new Map(claimFacts({ ...claim, balance: 0 })).get('Balance due'), 'AED 0.00');
   const { advance, handwriting, ...old } = claim;
   assert.equal(new Map(claimFacts(old as ClaimFields)).get('Advance paid'), '');
+});
+
+test('item table: every row gets one cell per column, and no table means null', () => {
+  assert.deepEqual(cleanTable({ columns: ['Item', 'Qty', 'Net'], rows: [['Filter', '٣'], ['', ' '], ['Oil', '1', '20.00', '0']] }), {
+    columns: ['Item', 'Qty', 'Net', ''], rows: [['Filter', '3', '', ''], ['Oil', '1', '20.00', '0']],
+  });
+  assert.equal(cleanTable({ columns: [], rows: [] }), null);
+  assert.equal(cleanTable({ columns: ['Item', 'Qty'], rows: [] }), null);
 });

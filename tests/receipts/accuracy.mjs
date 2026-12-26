@@ -36,6 +36,8 @@ async function test({ c, run }) {
   };
   for (const [key, want] of Object.entries(c.truth)) mark(key, same(key, want, x[key]), want, x[key]);
   if (c.cat) mark('category', c.cat.includes(x.category), c.cat, x.category);
+  if (c.table) mark('item table', JSON.stringify(c.table) === JSON.stringify(x.item_table), c.table, x.item_table);
+  mark('bill type', x.is_handwritten === /^(04|21|30)-/.test(c.id) && (x.is_handwritten || !x.handwriting), 'handwritten or printed', x.is_handwritten);
   if (c.items) mark('line items', x.items.length === c.items, c.items, x.items.length);
   if (c.id !== '19-not-a-bill') mark('total check', billAddsUp(x) === null || billAddsUp(x) === (c.addsUp ?? true), c.addsUp ?? true, billAddsUp(x));
 

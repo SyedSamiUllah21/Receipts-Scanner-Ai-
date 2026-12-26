@@ -136,6 +136,14 @@ table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th { text-align: left; color: var(--muted); font-weight: 600; }
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); }
 th:not(:first-child), td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.bill-table { border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.bill-table table { font-size: .8rem; font-variant-ligatures: none; }
+.bill-table :is(th, td) { text-align: start; padding: 6px 5px; }
+.bill-table th { vertical-align: bottom; line-height: 1.25; }
+.bill-table tr:last-child td { border-bottom: 0; }
+.bill-table td:has(input) { padding: 2px 1px; }
+.bill-table td input { min-height: 34px; min-width: 26px; padding: 4px; border-color: transparent; border-radius: 5px; field-sizing: content; }
+dd .bill-table { margin-top: 8px; font-weight: 400; }
 .checks { display: grid; gap: 7px; margin: 18px 0 0; font-size: .94rem; }
 .checks li { display: flex; gap: 9px; align-items: flex-start; }
 .checks svg { flex: none; margin-top: 3px; }
