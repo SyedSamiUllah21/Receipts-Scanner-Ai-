@@ -124,7 +124,7 @@ function routes(mime: string): Route[] {
   ];
 }
 
-const ATTEMPTS = 6; // more than there are routes, so Gemini gets a second try when the free model hangs and the rest are busy
+const ATTEMPTS = 8; // a second try for each of the four routes; they start 8 seconds apart, so all fit in the time limit
 const HEAD_START = 8_000; // how long an attempt gets before another one starts beside it
 const TIME_LIMIT = 48_000; // with TRN_LIMIT, must stay inside the route's 60 seconds
 const TRN_LIMIT = 8_000;
@@ -162,7 +162,8 @@ function firstAnswer(list: Route[], file: Buffer, mime: string): Promise<Extract
           failed++;
           const allTried = started >= list.length;
           if (failed === ATTEMPTS || signal.aborted || (e.code === 'bad_key' && allTried && failed === started)) { clearTimeout(timer); reject(e); }
-          else if (failed === started) { clearTimeout(timer); timer = setTimeout(next, allTried ? HEAD_START : 0); } // nothing else is running; pause once every route has refused
+          else if (!allTried) next(); // go straight on, also when a slower attempt is still running
+          else if (failed === started) { clearTimeout(timer); timer = setTimeout(next, HEAD_START); } // every route has refused: pause before trying again
         },
       );
     };
