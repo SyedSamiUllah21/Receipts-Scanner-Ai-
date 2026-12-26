@@ -3,13 +3,15 @@
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { doubts, fieldErrors, money, runChecks, showDate } from '@/lib/checks';
+import { doubts, fieldErrors, runChecks } from '@/lib/checks';
 import { ACCOUNTS, CATEGORIES, COMPANIES, CURRENCIES } from '@/lib/config';
 import { addBill as saveBill, findDuplicate, setExtraction as saveExtraction, submitClaim } from '@/lib/db';
 import type { Bill, Claim, ClaimFields, Extraction } from '@/lib/types';
+import { BillText } from './BillText';
 import { CashTin } from './CashTin';
 import { Checks } from './Checks';
 import { DateInput } from './DateInput';
+import { Facts } from './Facts';
 import { Icon } from './icons';
 import { ScanBill, type BillView, type Phase } from './ScanBill';
 import { send } from './send';
@@ -20,8 +22,10 @@ const MB = 1024 * 1024;
 const EMPTY: ClaimFields = {
   account: '', company: '', title: '', vendor: '', bill_date: '', invoice_no: '', currency: 'AED', total: null, vat_amount: null,
   vendor_trn: '', vehicle_no: '', generator_no: '', job_no: '', category: '', description: '',
+  doc_type: '', billed_to: '', vendor_phone: '', vendor_address: '', advance: null, balance: null, handwriting: '',
 };
 type Key = keyof ClaimFields;
+type Money = 'total' | 'vat_amount' | 'advance' | 'balance';
 /** Every receipt should give these. If one is missing, say so instead of leaving a blank box. */
 const FROM_BILL: Key[] = ['vendor', 'bill_date', 'invoice_no', 'total', 'vat_amount', 'vendor_trn'];
 
@@ -47,7 +51,7 @@ async function prepare(file: File): Promise<File> {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.95));
   if (!blob) throw new Error('Could not read the file.');
   return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
 }
@@ -58,7 +62,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
   const [step, setStep] = useState(claim ? 4 : 1);
   const [direction, setDirection] = useState(1);
   const [fields, setFields] = useState<ClaimFields>(() =>
-    claim ? (Object.fromEntries(Object.keys(EMPTY).map((k) => [k, claim[k as Key]])) as ClaimFields)
+    claim ? (Object.fromEntries(Object.keys(EMPTY).map((k) => [k, claim[k as Key] ?? EMPTY[k as Key]])) as ClaimFields)
       : { ...EMPTY, company: COMPANIES.length === 1 ? COMPANIES[0] : '' });
   const [auto, setAuto] = useState<Set<Key>>(new Set());
   const [phase, setPhase] = useState<Phase>(claim ? (savedReading ? 'read' : 'manual') : 'idle');
@@ -68,7 +72,6 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [billError, setBillError] = useState('');
   const [showErrors, setShowErrors] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [doneId, setDoneId] = useState<string | null>(null);
@@ -111,6 +114,8 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
       currency: x.currency && CURRENCIES.includes(x.currency) ? x.currency : undefined, total: x.total, vat_amount: x.vat_amount,
       vendor_trn: x.vendor_trn ?? '', vehicle_no: x.vehicle_no ?? '', generator_no: x.generator_no ?? '', job_no: x.job_no ?? '',
       category: x.category ?? '', description: x.description ?? '',
+      doc_type: x.doc_type ?? '', billed_to: x.billed_to ?? '', vendor_phone: x.vendor_phone ?? '', vendor_address: x.vendor_address ?? '',
+      advance: x.advance, balance: x.balance, handwriting: x.handwriting ?? '',
     };
     const filled = (Object.keys(read) as Key[]).filter((k) => read[k] != null && read[k] !== '' && !touched.current.has(k));
     setFields((f) => ({ ...f, ...Object.fromEntries(filled.map((k) => [k, read[k]])) }));
@@ -185,7 +190,8 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
     setBillError(''); setShowErrors(false); setDoneId(null); setDirection(-1); setStep(1);
   }
 
-  const unsure = extraction ? (doubts(extraction, today) as Key[]) : [];
+  const unsure: Key[] = extraction ? doubts(extraction, today) : [];
+  if (checks.some((c) => c.id === 'name' && c.level === 'warn')) unsure.push('billed_to'); // not our company, or a misread name
   const control = (key: Key) => ({
     id: key,
     'aria-invalid': showErrors && !!errors[key],
@@ -198,10 +204,10 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
       {showErrors && errors[key] && <small className="err" id={`${key}-err`}>{errors[key]}</small>}
     </div>
   );
-  const textInput = (key: Exclude<Key, 'total' | 'vat_amount'>, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const textInput = (key: Exclude<Key, Money>, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <input {...control(key)} value={fields[key]} onChange={(e) => set(key, e.target.value)} {...props} />
   );
-  const numberInput = (key: 'total' | 'vat_amount') => (
+  const numberInput = (key: Money) => (
     <input {...control(key)} type="number" inputMode="decimal" min="0" step="0.01" value={fields[key] ?? ''} onChange={(e) => set(key, e.target.value === '' ? null : Number(e.target.value))} />
   );
   const footer = (next: { label: string; onClick: () => void; disabled?: boolean }) => (
@@ -222,13 +228,6 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
       ))}
     </div>
   );
-
-  const summary: [string, string][] = [
-    ['Title', fields.title], ['Vendor', fields.vendor], ['Bill date', showDate(fields.bill_date)], ['Invoice no.', fields.invoice_no],
-    ['Total', fields.total ? money(fields.total, fields.currency) : ''], ['VAT', fields.vat_amount != null ? money(fields.vat_amount, fields.currency) : ''],
-    ['Vendor TRN', fields.vendor_trn], ['Vehicle no.', fields.vehicle_no], ['Generator no.', fields.generator_no], ['Job / LPO no.', fields.job_no],
-    ['Category', fields.category], ['Payment account', fields.account], ['Company', fields.company], ['What was it for?', fields.description],
-  ];
 
   return (
     <div className="flow">
@@ -314,6 +313,16 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
                   ))}
                   {field('description', 'What was it for? *', <textarea {...control('description')} rows={3} maxLength={1000} placeholder="e.g. Diesel for generator at Site 4, JAFZA" value={fields.description} onChange={(e) => set('description', e.target.value)} />, true)}
                 </div>
+                <h2 className="more">Also on the bill</h2>
+                <div className="grid">
+                  {field('doc_type', 'Bill type', textInput('doc_type', { maxLength: 60, placeholder: 'e.g. Tax Invoice, Quotation' }))}
+                  {field('billed_to', 'Made out to', textInput('billed_to', { maxLength: 160 }))}
+                  {field('vendor_phone', 'Vendor phone', textInput('vendor_phone', { maxLength: 160 }))}
+                  {field('vendor_address', 'Vendor address', textInput('vendor_address', { maxLength: 300 }))}
+                  {field('advance', 'Advance paid', numberInput('advance'))}
+                  {field('balance', 'Balance due', numberInput('balance'))}
+                  {field('handwriting', 'Handwriting on the bill', <textarea {...control('handwriting')} dir="auto" rows={6} maxLength={2000} value={fields.handwriting} onChange={(e) => set('handwriting', e.target.value)} />, true)}
+                </div>
                 <h2 className="more">If it applies</h2>
                 <div className="grid">
                   {field('vehicle_no', 'Vehicle no.', textInput('vehicle_no', { maxLength: 40, placeholder: 'e.g. AD 12345' }))}
@@ -330,13 +339,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
                     </table></div>
                   </details>
                 )}
-                {extraction?.raw_text && (
-                  <details className="items">
-                    <summary>Show text read from the bill</summary>
-                    <pre>{extraction.raw_text}</pre>
-                    <button className="btn" onClick={async () => { try { await navigator.clipboard.writeText(extraction.raw_text!); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the text can still be selected by hand */ } }}>{copied ? 'Text copied' : 'Copy text'}</button>
-                  </details>
-                )}
+                {extraction?.raw_text && <BillText text={extraction.raw_text} />}
                 {phase !== 'reading' && <Checks checks={checks} />}
                 {footer({
                   label: 'Review', disabled: phase === 'reading',
@@ -352,7 +355,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
               <>
                 <h1>Review and submit</h1>
                 <p className="lead">This claim will be sent to the Operations team for verification.</p>
-                <dl className="summary">{summary.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value ? '' : 'none'}>{value || 'Not given'}</dd></div>)}</dl>
+                <Facts claim={fields} showEmpty />
                 <h2>Checks Operations will see</h2>
                 <Checks checks={checks} />
                 {submitError && <p className="note bad" role="alert">{submitError}</p>}

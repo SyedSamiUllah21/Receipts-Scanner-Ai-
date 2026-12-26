@@ -43,8 +43,8 @@ export function ScanBill({ phase, bill, extraction, error, onFile, onRetry }: {
 
   const x_ = extraction;
   const found: [string, string | null][] = x_ ? [
-    ['Vendor', x_.vendor], ['Total', x_.total == null ? null : x_.currency ? money(x_.total, x_.currency) : x_.total.toFixed(2)],
-    ['Date', showDate(x_.bill_date) || null], ['Invoice no.', x_.invoice_no], ['VAT', x_.vat_amount == null ? null : x_.vat_amount.toFixed(2)], ['Vendor TRN', x_.vendor_trn], ['Vehicle no.', x_.vehicle_no], ['Generator no.', x_.generator_no], ['Billed to', x_.billed_to],
+    ['Vendor', x_.vendor], ['Bill type', x_.doc_type ?? null], ['Total', x_.total == null ? null : x_.currency ? money(x_.total, x_.currency) : x_.total.toFixed(2)],
+    ['Date', showDate(x_.bill_date) || null], ['Invoice no.', x_.invoice_no], ['VAT', x_.vat_amount == null ? null : x_.vat_amount.toFixed(2)], ['Vendor TRN', x_.vendor_trn], ['Vehicle no.', x_.vehicle_no], ['Generator no.', x_.generator_no], ['Made out to', x_.billed_to], ['Vendor phone', x_.vendor_phone ?? null], ['Vendor address', x_.vendor_address ?? null],
   ] : [];
 
   return (

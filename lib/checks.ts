@@ -37,6 +37,18 @@ export function parseDate(typed: string): string | null {
   return isRealDate(iso) ? iso : null;
 }
 
+/** Every detail of a claim with its label, in the order it is shown. */
+export function claimFacts(f: ClaimFields): [string, string][] {
+  const amount = (n: number | null | undefined) => (n == null ? '' : money(Number(n), f.currency));
+  return [
+    ['Title', f.title], ['Vendor', f.vendor], ['Bill type', f.doc_type], ['Bill date', showDate(f.bill_date)], ['Invoice no.', f.invoice_no],
+    ['Total', amount(f.total)], ['VAT', amount(f.vat_amount)], ['Advance paid', amount(f.advance)], ['Balance due', amount(f.balance)],
+    ['Vendor TRN', f.vendor_trn], ['Vendor phone', f.vendor_phone], ['Vendor address', f.vendor_address], ['Made out to', f.billed_to],
+    ['Vehicle no.', f.vehicle_no], ['Generator no.', f.generator_no], ['Job / LPO no.', f.job_no],
+    ['Category', f.category], ['Payment account', f.account], ['Company', f.company], ['What was it for?', f.description], ['Handwriting on the bill', f.handwriting],
+  ];
+}
+
 /** Problems that stop a claim from being submitted. */
 export function fieldErrors(f: ClaimFields, todayIso: string): Partial<Record<keyof ClaimFields, string>> {
   const e: Partial<Record<keyof ClaimFields, string>> = {};

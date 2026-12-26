@@ -30,6 +30,13 @@ export type Extraction = {
   raw_text?: string | null;
   /** Service charge, delivery, tips and fees shown apart from the items. */
   other_charges?: number | null;
+  /** Added later, so missing on bills read before that. */
+  doc_type?: string | null;
+  vendor_phone?: string | null;
+  vendor_address?: string | null;
+  advance?: number | null;
+  balance?: number | null;
+  handwriting?: string | null;
 };
 
 export type ClaimFields = {
@@ -48,6 +55,13 @@ export type ClaimFields = {
   job_no: string;
   category: string;
   description: string;
+  doc_type: string;
+  billed_to: string;
+  vendor_phone: string;
+  vendor_address: string;
+  advance: number | null;
+  balance: number | null;
+  handwriting: string;
 };
 
 export type Check = { id: string; level: 'ok' | 'warn'; text: string };

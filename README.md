@@ -29,4 +29,4 @@ Set `GEMINI_API_KEY`, and `OPENROUTER_API_KEY` for the paid backup, in the proje
 ## Test
 
 - `npm test`: totals, dates, duplicates and misread checks
-- `node tests/receipts/make.mjs`, then `node tests/receipts/accuracy.mjs`: 29 sample receipts against real Gemini
+- `node tests/receipts/make.mjs`, then `node tests/receipts/accuracy.mjs`: 30 sample receipts against real Gemini

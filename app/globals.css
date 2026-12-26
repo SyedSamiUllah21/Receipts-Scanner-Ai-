@@ -206,6 +206,8 @@ th:not(:first-child), td:not(:first-child) { text-align: right; font-variant-num
 .claim-body { overflow: hidden; }
 .claim-in { padding: 6px 18px 20px; }
 .claim-cols { display: grid; grid-template-columns: 150px 1fr; gap: 24px; }
+.summary .long { grid-column: 1 / -1; display: block; }
+.summary .long dd { margin-top: 3px; text-align: start; white-space: pre-line; }
 .claim-cols .summary { margin: 0; align-content: start; }
 .thumb { font-size: .9rem; text-align: center; }
 .thumb img { display: block; width: 100%; max-height: 190px; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; }

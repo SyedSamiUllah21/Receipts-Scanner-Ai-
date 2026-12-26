@@ -8,7 +8,9 @@ import { TIME_ZONE } from '@/lib/config';
 import { getBill, listClaims, reviewClaim } from '@/lib/db';
 import type { Claim, Status } from '@/lib/types';
 import { Amount } from './Amount';
+import { BillText } from './BillText';
 import { Checks } from './Checks';
+import { Facts } from './Facts';
 import { Icon } from './icons';
 
 const STATUS: Record<Status, string> = { pending: 'Pending verification', approved: 'Approved', returned: 'Returned', rejected: 'Rejected' };
@@ -50,19 +52,25 @@ function Review({ claim, onDone }: { claim: Claim; onDone: () => void }) {
   );
 }
 
-function BillLink({ claim }: { claim: Claim }) {
-  const [url, setUrl] = useState<string>();
+function ClaimDetails({ claim }: { claim: Claim }) {
+  const [bill, setBill] = useState<{ url: string; text?: string | null }>();
   useEffect(() => {
     let made: string | undefined;
     let live = true;
-    getBill(claim.bill_id).then((b) => { if (live && b) setUrl((made = URL.createObjectURL(b.blob))); }, () => {});
+    getBill(claim.bill_id).then((b) => { if (live && b) setBill({ url: (made = URL.createObjectURL(b.blob)), text: b.extraction?.raw_text }); }, () => {});
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
   }, [claim.bill_id]);
   return (
-    <a className="thumb" href={url} target="_blank" rel="noreferrer">
-      {claim.bill_mime === 'application/pdf' ? <span className="pdf"><Icon name="bill" size={40} /></span> : url && <img src={url} alt={`Bill for ${claim.id}`} />}
-      <span>Open bill</span>
-    </a>
+    <>
+      <div className="claim-cols">
+        <a className="thumb" href={bill?.url} target="_blank" rel="noreferrer">
+          {claim.bill_mime === 'application/pdf' ? <span className="pdf"><Icon name="bill" size={40} /></span> : bill && <img src={bill.url} alt={`Bill for ${claim.id}`} />}
+          <span>Open bill</span>
+        </a>
+        <Facts claim={claim} />
+      </div>
+      {bill?.text && <BillText text={bill.text} />}
+    </>
   );
 }
 
@@ -132,11 +140,6 @@ export function ClaimsList({ ops = false }: { ops?: boolean }) {
         <AnimatePresence initial={false}>
           {shown.map((c) => {
             const warnings = c.checks.filter((k) => k.level === 'warn').length;
-            const facts: [string, string][] = [
-              ['Vendor', c.vendor], ['Bill date', showDate(c.bill_date)], ['Invoice no.', c.invoice_no], ['VAT', c.vat_amount != null ? money(Number(c.vat_amount), c.currency) : ''],
-              ['Vendor TRN', c.vendor_trn], ['Vehicle no.', c.vehicle_no], ['Generator no.', c.generator_no], ['Job / LPO no.', c.job_no], ['Category', c.category],
-              ['Paid from', c.account], ['Company', c.company], ['Description', c.description],
-            ];
             return (
               <motion.li key={c.id} layout="position" className={`claim ${c.status}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40 }}>
                 <button className="claim-head" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
@@ -160,10 +163,7 @@ export function ClaimsList({ ops = false }: { ops?: boolean }) {
                         {c.status === 'returned' && !ops && (
                           <div className="note warn"><p><b>Operations asked:</b> {c.review_note}</p><Link className="btn primary" href={`/?fix=${c.id}`}>Fix and re-submit</Link></div>
                         )}
-                        <div className="claim-cols">
-                          <BillLink claim={c} />
-                          <dl className="summary">{facts.filter(([, v]) => v).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-                        </div>
+                        <ClaimDetails claim={c} />
                         <Checks checks={c.checks} />
                         <ol className="history">
                           {c.history.map((h) => <li key={h.at}><b>{h.action}</b> {when(h.at)}{h.note && <q>{h.note}</q>}</li>)}

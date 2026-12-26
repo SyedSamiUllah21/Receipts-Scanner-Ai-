@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asciiDigits, billAddsUp, doubts, dupKey, fieldErrors, isRealDate, parseDate, repairTrn, runChecks, showDate } from '../lib/checks.ts';
+import { asciiDigits, billAddsUp, claimFacts, doubts, dupKey, fieldErrors, isRealDate, parseDate, repairTrn, runChecks, showDate } from '../lib/checks.ts';
 import type { ClaimFields, Extraction } from '../lib/types.ts';
 
 const bill: Extraction = {
@@ -13,6 +13,7 @@ const claim: ClaimFields = {
   account: 'Petty Cash', company: 'Noble Equipment', title: 'Refreshments', vendor: 'QuickMart', bill_date: '2026-12-19',
   invoice_no: 'QM017', currency: 'AED', total: 420, vat_amount: 20, vendor_trn: '123456789012345', vehicle_no: '', generator_no: '', job_no: '',
   category: 'Other', description: 'Drinks',
+  doc_type: '', billed_to: '', vendor_phone: '', vendor_address: '', advance: null, balance: null, handwriting: '',
 };
 const warnings = (c: ClaimFields, x: Extraction | null) => runChecks(c, x, '2026-12-25').filter((k) => k.level === 'warn').map((k) => k.id);
 
@@ -88,4 +89,10 @@ test('dates are shown and typed day first', () => {
   for (const s of ['20-12-2026', '20/12/2026', '20.12.26', '20122026', '201226', ' 20-12-2026 ']) assert.equal(parseDate(s), '2026-12-20', s);
   assert.equal(parseDate('5-1-2026'), '2026-01-05');
   for (const s of ['', '20-12', '12-20-2026', '30-02-2026', '2026-12-20', '20-12-202']) assert.equal(parseDate(s), null, s);
+});
+
+test('claim details show a zero balance, and cope with claims saved before a field was added', () => {
+  assert.equal(new Map(claimFacts({ ...claim, balance: 0 })).get('Balance due'), 'AED 0.00');
+  const { advance, handwriting, ...old } = claim;
+  assert.equal(new Map(claimFacts(old as ClaimFields)).get('Advance paid'), '');
 });

@@ -99,6 +99,9 @@ export const cases = [
   { id: '29-old-date', note: 'Really from 2020: the year must not be changed', old: true, cat: ['Site materials & tools'],
     html: slip(`<h1 class="c">Hatta Building Supplies</h1><p class="c">TAX INVOICE</p>TRN 100443322100003${hr}Invoice: HB-4471<br><span style="font:30px 'Ink Free'">Date: 15-12-20</span>${hr}${row('Plywood sheet x2', '160.00')}${row('VAT 5%', '8.00')}${row('Total AED', '168.00', 'big')}`),
     truth: { vendor: 'Hatta Building Supplies', bill_date: '2020-12-15', invoice_no: 'HB-4471', currency: 'AED', total: 168, vat_amount: 8, vendor_trn: '100443322100003', is_tax_invoice: true } },
+  { id: '30-quotation', note: 'Quotation with phones, address, advance and balance', cat: ['Vehicle repair & parts', 'Generator & equipment'],
+    html: sheet(`<h1 class="c">Falcon Engine Parts Tr. L.L.C.</h1><p>Mob: 050-5550142<br>Mob: 055-5550199<br>Industrial Area 4, Sharjah - U.A.E.</p><h2 class="c">QUOTATION</h2>No. <span style="color:#b00;font-size:24px">3316</span><div style="font:28px 'Ink Free';color:#1a2f8a;line-height:1.5">Date: 22-12-26<br>M/s: Noble Equipment<br>Gearbox for forklift ...... 1 ...... 4500/-<br>Serial No: GX71-20846<br>Guarantee 30 days</div><p class="right">Total Dhs: 4,500.00<br>Advance: 1,000.00<br>Balance: 3,500.00</p>`),
+    truth: { vendor: 'Falcon Engine Parts Tr. L.L.C.', bill_date: '2026-12-22', invoice_no: '3316', currency: 'AED', total: 4500, billed_to: 'Noble Equipment', doc_type: 'Quotation', vendor_phone: '050-5550142, 055-5550199', vendor_address: ['Industrial Area 4, Sharjah - U.A.E.', 'Industrial Area 4, Sharjah'], advance: 1000, balance: 3500 } },
 ].map((c) => ({ ...c, truth: { ...base, ...c.truth } }));
 
 export const page = (c) => `<!doctype html><meta charset="utf-8"><style>
