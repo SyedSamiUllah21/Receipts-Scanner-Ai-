@@ -111,7 +111,9 @@ export async function readBill(file: Buffer, mime: string): Promise<Extraction> 
   if (!list.length) throw new ExtractError('no_key', 'Automatic reading is not set up yet. Please fill in the details yourself.');
 
   const x = await firstAnswer(list, file, mime);
-  if (x.vendor_trn && x.vendor_trn.length !== 15) x.vendor_trn = await rereadTrn(x.vendor_trn, list, file, mime);
+  const digits = x.vendor_trn?.length ?? 0;
+  // Further from 15 digits it is another country's tax number, which repairTrn never changes.
+  if (x.vendor_trn && digits !== 15 && digits >= 13 && digits <= 17) x.vendor_trn = await rereadTrn(x.vendor_trn, list, file, mime);
   return x;
 }
 
