@@ -106,12 +106,19 @@ const readTask = (): Task<Extraction> => ({ system: SYSTEM, ask: `Today is ${tod
 
 type Route = { via: 'google' | 'openrouter'; model: string; key: string };
 
-/** Where a bill can be read, in the order to try: Google's own API first, then Gemini through OpenRouter (paid) if it has a key. */
-function routes(): Route[] {
+/** Free OpenRouter models are paid for with the data: the provider may keep the bill and train on it. */
+const isFree = (route: Route) => route.model.endsWith(':free');
+
+/**
+ * Where a bill can be read, in the order to try: the free model through OpenRouter, then Gemini from Google's own API,
+ * then Gemini through OpenRouter (paid). The free model reads images only, so a PDF starts with Gemini.
+ */
+function routes(mime: string): Route[] {
   const env = process.env;
   const list = (via: Route['via'], key: string | undefined, models: string): Route[] =>
     key ? models.split(',').map((m) => m.trim()).filter(Boolean).map((model) => ({ via, model, key })) : [];
   return [
+    ...(mime === 'application/pdf' ? [] : list('openrouter', env.OPENROUTER_API_KEY, env.OPENROUTER_FREE_MODEL ?? 'nvidia/nemotron-3.5-super-vl:free')),
     ...list('google', env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.6-flash'),
     ...list('openrouter', env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite'),
   ];
@@ -123,17 +130,17 @@ const TIME_LIMIT = 48_000; // with TRN_LIMIT, must stay inside the route's 60 se
 const TRN_LIMIT = 8_000;
 
 /**
- * Gemini is sometimes overloaded or over its limit, and either refuses or hangs. Start with the first route, start
+ * A model is sometimes overloaded or over its limit, and either refuses or hangs. Start with the first route, start
  * the next one early if it fails or is slow, and use whichever answers first.
  */
 export async function readBill(file: Buffer, mime: string): Promise<Extraction> {
-  const list = routes();
+  const list = routes(mime);
   if (!list.length) throw new ExtractError('no_key', 'Automatic reading is not set up yet. Please fill in the details yourself.');
 
   const x = await firstAnswer(list, file, mime);
   const digits = x.vendor_trn?.length ?? 0;
   // Further from 15 digits it is another country's tax number, which repairTrn never changes.
-  if (x.vendor_trn && digits !== 15 && digits >= 13 && digits <= 17) x.vendor_trn = await rereadTrn(x.vendor_trn, list, file, mime);
+  if (x.vendor_trn && digits !== 15 && digits >= 13 && digits <= 17) x.vendor_trn = await rereadTrn(x.vendor_trn, list.filter((r) => !isFree(r)), file, mime);
   return x;
 }
 
@@ -173,7 +180,7 @@ const TRN_SCHEMA = {
 const TrnResult = z.object({ numbers: z.array(z.object({ owner: z.string(), digits: z.array(z.string()) })) });
 
 /**
- * Gemini sometimes drops a digit from a run such as "0000". Asked for single digits it rarely does, so ask again.
+ * A model sometimes drops a digit from a run such as "0000". Asked for single digits Gemini rarely does, so ask it again.
  * repairTrn only accepts 15 digits that match the first reading apart from what was dropped. Otherwise the first reading stays, and is flagged.
  */
 async function rereadTrn(trn: string, list: Route[], file: Buffer, mime: string): Promise<string> {
@@ -214,7 +221,8 @@ function googleRequest({ model, key }: Route, data: string, mime: string, task: 
   };
 }
 
-function openRouterRequest({ model, key }: Route, data: string, mime: string, task: Task<unknown>) {
+function openRouterRequest(route: Route, data: string, mime: string, task: Task<unknown>) {
+  const { model, key } = route;
   const url = `data:${mime};base64,${data}`;
   return {
     url: `${process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai'}/api/v1/chat/completions`,
@@ -231,7 +239,8 @@ function openRouterRequest({ model, key }: Route, data: string, mime: string, ta
       ],
       reasoning: { effort: 'low' },
       response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: task.schema } },
-      provider: { require_parameters: true, data_collection: 'deny' }, // bills must not be kept for training
+      // Paid models must not keep bills for training. Free ones are refused under that rule, so it is lifted for them only.
+      provider: { require_parameters: true, data_collection: isFree(route) ? 'allow' : 'deny' },
     },
   };
 }
@@ -253,7 +262,7 @@ function answerText(via: Route['via'], reply: string): string {
 
 /** Sends the bill to one model and returns its checked answer. */
 async function askModel<T>(route: Route, file: Buffer, mime: string, signal: AbortSignal, task: Task<T>): Promise<T> {
-  const name = `Gemini (${route.via} ${route.model})`;
+  const name = `${route.via} ${route.model}`;
   const { url, headers, body } = (route.via === 'google' ? googleRequest : openRouterRequest)(route, file.toString('base64'), mime, task);
   let status: number;
   let reply: string;
@@ -268,7 +277,7 @@ async function askModel<T>(route: Route, file: Buffer, mime: string, signal: Abo
 
   if (status !== 200) {
     console.error(`${name} error ${status}:`, reply.slice(0, 500));
-    if (status === 401 || status === 403 || /api key/i.test(reply)) throw new ExtractError('bad_key', 'The Gemini API key was not accepted. Please fill in the details yourself.');
+    if (status === 401 || status === 403 || /api key/i.test(reply)) throw new ExtractError('bad_key', 'The bill reader\'s API key was not accepted. Please fill in the details yourself.');
     // 402 is OpenRouter out of credit: to the person using the app it is the same as a limit.
     if (status === 429 || status === 402) throw new ExtractError('busy', 'Too many bills are being read at once. Wait a minute and try again, or fill in the details yourself.');
     if (status === 503) throw new ExtractError('busy', 'The bill reader is busy. Wait a moment and try again.');
