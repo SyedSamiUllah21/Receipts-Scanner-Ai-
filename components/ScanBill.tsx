@@ -2,7 +2,7 @@
 
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { useState } from 'react';
-import { money } from '@/lib/checks';
+import { money, showDate } from '@/lib/checks';
 import type { Extraction } from '@/lib/types';
 import { Icon } from './icons';
 
@@ -44,7 +44,7 @@ export function ScanBill({ phase, bill, extraction, error, onFile, onRetry }: {
   const x_ = extraction;
   const found: [string, string | null][] = x_ ? [
     ['Vendor', x_.vendor], ['Total', x_.total == null ? null : x_.currency ? money(x_.total, x_.currency) : x_.total.toFixed(2)],
-    ['Date', x_.bill_date], ['Invoice no.', x_.invoice_no], ['VAT', x_.vat_amount == null ? null : x_.vat_amount.toFixed(2)], ['Vendor TRN', x_.vendor_trn], ['Vehicle no.', x_.vehicle_no], ['Generator no.', x_.generator_no], ['Billed to', x_.billed_to],
+    ['Date', showDate(x_.bill_date) || null], ['Invoice no.', x_.invoice_no], ['VAT', x_.vat_amount == null ? null : x_.vat_amount.toFixed(2)], ['Vendor TRN', x_.vendor_trn], ['Vehicle no.', x_.vehicle_no], ['Generator no.', x_.generator_no], ['Billed to', x_.billed_to],
   ] : [];
 
   return (

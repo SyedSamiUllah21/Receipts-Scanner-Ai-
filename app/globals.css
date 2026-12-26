@@ -124,6 +124,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 .field em.miss { background: var(--warn-bg); color: var(--warn); }
 .more { margin: 26px 0 12px; }
 pre { margin: 6px 0 12px; padding: 14px; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f5f8; border-radius: 8px; font: .85rem/1.5 var(--mono); }
+.date { position: relative; }
+.date > input:first-child { padding-right: 48px; }
+.date button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--brand-2); cursor: pointer; }
+.date input[type=date] { position: absolute; right: 0; bottom: 0; width: 44px; min-height: 0; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .joined { display: grid; grid-template-columns: 92px 1fr; gap: 8px; }
 .items { margin-top: 18px; }
 .items summary { font-weight: 600; cursor: pointer; padding: 6px 0; }

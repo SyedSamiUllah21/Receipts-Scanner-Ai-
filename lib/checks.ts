@@ -25,11 +25,23 @@ export function isRealDate(s: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+/** Dates are kept as 2026-12-20 and shown day first, as on UAE bills: 20-12-2026. */
+export const showDate = (iso: string | null | undefined) => (iso ?? '').split('-').reverse().join('-');
+
+/** Reads a day-first date: 20-12-2026, 20/12/26 or 20122026. null if it is not a real date. */
+export function parseDate(typed: string): string | null {
+  const s = asciiDigits(typed).trim();
+  const m = s.match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})$/) ?? s.match(/^(\d{2})(\d{2})(\d{4}|\d{2})$/);
+  if (!m) return null;
+  const iso = `${m[3].padStart(4, '20')}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return isRealDate(iso) ? iso : null;
+}
+
 /** Problems that stop a claim from being submitted. */
 export function fieldErrors(f: ClaimFields, todayIso: string): Partial<Record<keyof ClaimFields, string>> {
   const e: Partial<Record<keyof ClaimFields, string>> = {};
   if (!f.vendor.trim()) e.vendor = 'Enter the vendor / shop name.';
-  if (!isRealDate(f.bill_date)) e.bill_date = 'Enter the bill date.';
+  if (!isRealDate(f.bill_date)) e.bill_date = 'Enter the bill date as DD-MM-YYYY.';
   else if (f.bill_date > todayIso) e.bill_date = 'Bill date cannot be in the future.';
   if (!f.total || f.total <= 0) e.total = 'Enter the total amount.';
   if (f.vat_amount != null && f.vat_amount < 0) e.vat_amount = 'VAT cannot be negative.';

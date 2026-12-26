@@ -3,12 +3,13 @@
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { doubts, fieldErrors, money, runChecks } from '@/lib/checks';
+import { doubts, fieldErrors, money, runChecks, showDate } from '@/lib/checks';
 import { ACCOUNTS, CATEGORIES, COMPANIES, CURRENCIES } from '@/lib/config';
 import { addBill as saveBill, findDuplicate, setExtraction as saveExtraction, submitClaim } from '@/lib/db';
 import type { Bill, Claim, ClaimFields, Extraction } from '@/lib/types';
 import { CashTin } from './CashTin';
 import { Checks } from './Checks';
+import { DateInput } from './DateInput';
 import { Icon } from './icons';
 import { ScanBill, type BillView, type Phase } from './ScanBill';
 import { send } from './send';
@@ -223,7 +224,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
   );
 
   const summary: [string, string][] = [
-    ['Title', fields.title], ['Vendor', fields.vendor], ['Bill date', fields.bill_date], ['Invoice no.', fields.invoice_no],
+    ['Title', fields.title], ['Vendor', fields.vendor], ['Bill date', showDate(fields.bill_date)], ['Invoice no.', fields.invoice_no],
     ['Total', fields.total ? money(fields.total, fields.currency) : ''], ['VAT', fields.vat_amount != null ? money(fields.vat_amount, fields.currency) : ''],
     ['Vendor TRN', fields.vendor_trn], ['Vehicle no.', fields.vehicle_no], ['Generator no.', fields.generator_no], ['Job / LPO no.', fields.job_no],
     ['Category', fields.category], ['Payment account', fields.account], ['Company', fields.company], ['What was it for?', fields.description],
@@ -296,7 +297,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
                 {claim?.review_note && <p className="note warn"><b>Operations asked:</b> {claim.review_note}</p>}
                 <div className="grid">
                   {field('vendor', 'Vendor / shop name *', textInput('vendor', { maxLength: 160 }), true)}
-                  {field('bill_date', 'Bill date *', textInput('bill_date', { type: 'date', max: today }))}
+                  {field('bill_date', 'Bill date *', <DateInput {...control('bill_date')} value={fields.bill_date} max={today} onChange={(iso) => set('bill_date', iso)} />)}
                   {field('invoice_no', 'Invoice / receipt no.', textInput('invoice_no', { maxLength: 80 }))}
                   {field('total', 'Total amount (incl. VAT) *', (
                     <div className="joined">

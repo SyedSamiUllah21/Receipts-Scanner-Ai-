@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asciiDigits, billAddsUp, doubts, dupKey, fieldErrors, isRealDate, repairTrn, runChecks } from '../lib/checks.ts';
+import { asciiDigits, billAddsUp, doubts, dupKey, fieldErrors, isRealDate, parseDate, repairTrn, runChecks, showDate } from '../lib/checks.ts';
 import type { ClaimFields, Extraction } from '../lib/types.ts';
 
 const bill: Extraction = {
@@ -79,4 +79,13 @@ test('an old bill date is flagged until someone changes it', () => {
   assert.deepEqual(doubts({ ...bill, bill_date: '2026-09-26' }, '2026-12-26'), ['bill_date']);
   assert.ok(warnings({ ...claim, bill_date: '2020-12-15' }, x).includes('doubt'));
   assert.ok(!warnings({ ...claim, bill_date: '2026-12-15' }, x).includes('doubt'));
+});
+
+test('dates are shown and typed day first', () => {
+  assert.equal(showDate('2026-12-20'), '20-12-2026');
+  assert.equal(showDate(''), '');
+  assert.equal(showDate(null), '');
+  for (const s of ['20-12-2026', '20/12/2026', '20.12.26', '20122026', '201226', ' 20-12-2026 ']) assert.equal(parseDate(s), '2026-12-20', s);
+  assert.equal(parseDate('5-1-2026'), '2026-01-05');
+  for (const s of ['', '20-12', '12-20-2026', '30-02-2026', '2026-12-20', '20-12-202']) assert.equal(parseDate(s), null, s);
 });

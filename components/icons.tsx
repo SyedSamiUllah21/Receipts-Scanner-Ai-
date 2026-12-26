@@ -11,6 +11,7 @@ const paths = {
   down: 'm6 9 6 6 6-6',
   refresh: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6',
   bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4m8-4v4',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.8-4.8',
 };
 export type IconName = keyof typeof paths;

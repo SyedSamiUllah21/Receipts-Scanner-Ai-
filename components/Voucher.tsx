@@ -1,13 +1,14 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
+import { showDate } from '@/lib/checks';
 import type { ClaimFields } from '@/lib/types';
 import { Amount } from './Amount';
 
 /** The petty cash voucher that fills itself in as the claim is made. */
 export function Voucher({ fields: f, id, stamped }: { fields: ClaimFields; id: string | null; stamped: boolean }) {
   const rows: [string, string][] = [
-    ['Pay to', f.vendor], ['For', f.title], ['Bill date', f.bill_date], ['Invoice', f.invoice_no],
+    ['Pay to', f.vendor], ['For', f.title], ['Bill date', showDate(f.bill_date)], ['Invoice', f.invoice_no],
     ['Vehicle', f.vehicle_no], ['Generator', f.generator_no], ['Paid from', f.account], ['Company', f.company], ['Category', f.category],
   ];
   return (

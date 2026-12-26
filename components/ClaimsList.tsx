@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { money } from '@/lib/checks';
+import { money, showDate } from '@/lib/checks';
 import { TIME_ZONE } from '@/lib/config';
 import { getBill, listClaims, reviewClaim } from '@/lib/db';
 import type { Claim, Status } from '@/lib/types';
@@ -133,7 +133,7 @@ export function ClaimsList({ ops = false }: { ops?: boolean }) {
           {shown.map((c) => {
             const warnings = c.checks.filter((k) => k.level === 'warn').length;
             const facts: [string, string][] = [
-              ['Vendor', c.vendor], ['Bill date', c.bill_date], ['Invoice no.', c.invoice_no], ['VAT', c.vat_amount != null ? money(Number(c.vat_amount), c.currency) : ''],
+              ['Vendor', c.vendor], ['Bill date', showDate(c.bill_date)], ['Invoice no.', c.invoice_no], ['VAT', c.vat_amount != null ? money(Number(c.vat_amount), c.currency) : ''],
               ['Vendor TRN', c.vendor_trn], ['Vehicle no.', c.vehicle_no], ['Generator no.', c.generator_no], ['Job / LPO no.', c.job_no], ['Category', c.category],
               ['Paid from', c.account], ['Company', c.company], ['Description', c.description],
             ];
@@ -142,7 +142,7 @@ export function ClaimsList({ ops = false }: { ops?: boolean }) {
                 <button className="claim-head" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
                   <span className="claim-main">
                     <b>{c.title}</b>
-                    <small><span className="ref">{c.id}</span> {c.vendor}, {c.bill_date}</small>
+                    <small><span className="ref">{c.id}</span> {c.vendor}, {showDate(c.bill_date)}</small>
                   </span>
                   <span className="claim-side">
                     <b className="ref">{money(Number(c.total), c.currency)}</b>
