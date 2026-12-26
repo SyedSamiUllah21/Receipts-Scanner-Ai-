@@ -20,7 +20,7 @@ Without a key everything works except automatic reading; details are typed in by
 
 This is a demo: bills and claims stay in the visitor's own browser (`lib/db.ts`, IndexedDB). Another person or device
 does not see them, and clearing site data deletes them. The server only passes a bill to the models and keeps nothing.
-Photos go first to a free NVIDIA model on OpenRouter, and **NVIDIA may keep them and train on them**. If it fails or is slow,
+Photos go first to Particle-1, a free model on OpenRouter, and **its provider, Particle AI, may keep them and train on them**. If it fails or is slow,
 Gemini reads the bill. PDFs go straight to Gemini. To turn the free model off, set `OPENROUTER_FREE_MODEL` to an empty value.
 There is no sign-in, so anyone with the link can use up the Gemini quota and the OpenRouter credit.
 

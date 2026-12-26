@@ -118,13 +118,13 @@ function routes(mime: string): Route[] {
   const list = (via: Route['via'], key: string | undefined, models: string): Route[] =>
     key ? models.split(',').map((m) => m.trim()).filter(Boolean).map((model) => ({ via, model, key })) : [];
   return [
-    ...(mime === 'application/pdf' ? [] : list('openrouter', env.OPENROUTER_API_KEY, env.OPENROUTER_FREE_MODEL ?? 'nvidia/nemotron-3.5-super-vl:free')),
+    ...(mime === 'application/pdf' ? [] : list('openrouter', env.OPENROUTER_API_KEY, env.OPENROUTER_FREE_MODEL ?? 'particle-ai/particle-1:free')),
     ...list('google', env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.6-flash'),
     ...list('openrouter', env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite'),
   ];
 }
 
-const ATTEMPTS = 4;
+const ATTEMPTS = 6; // more than there are routes, so Gemini gets a second try when the free model hangs and the rest are busy
 const HEAD_START = 8_000; // how long an attempt gets before another one starts beside it
 const TIME_LIMIT = 48_000; // with TRN_LIMIT, must stay inside the route's 60 seconds
 const TRN_LIMIT = 8_000;
