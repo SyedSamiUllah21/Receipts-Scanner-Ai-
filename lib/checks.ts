@@ -59,10 +59,17 @@ export function billAddsUp(x: Extraction): boolean | null {
   );
 }
 
-/** A TRN has 15 digits. If one was misread, use the bill's full text, but only when it holds a single candidate. */
+/** Is a the same as b with some digits dropped? */
+const dropped = (a: string, b: string) => {
+  let i = 0;
+  for (const c of b) if (c === a[i]) i++;
+  return i === a.length;
+};
+
+/** A TRN has 15 digits. If one lost or gained a digit, use the full text, but only a number that differs by just that: it may also hold the customer's TRN. */
 export function repairTrn(trn: string | null, rawText: string | null | undefined): string | null {
-  if (!trn || trn.length === 15) return trn;
-  const found = new Set(asciiDigits(rawText ?? '').match(/(?<!\d)\d{15}(?!\d)/g));
+  if (!trn || trn.length === 15 || trn.length < 13 || trn.length > 17) return trn;
+  const found = new Set((asciiDigits(rawText ?? '').match(/(?<!\d)\d{15}(?!\d)/g) ?? []).filter((n) => dropped(trn, n) || dropped(n, trn)));
   return found.size === 1 ? [...found][0] : trn;
 }
 

@@ -55,7 +55,8 @@ test('Arabic digits become ordinary digits', () => {
 
 test('a misread TRN is repaired only when the bill has one clear candidate', () => {
   assert.equal(repairTrn('10056789010003', 'TRN: 100567890100003'), '100567890100003');
-  assert.equal(repairTrn('10056789010003', 'TRN 100567890100003 Customer 100999888700003'), '10056789010003');
+  assert.equal(repairTrn('10056789010003', 'TRN 100567890100003 Customer 100999888700003'), '100567890100003');
+  assert.equal(repairTrn('10056789010003', 'TRN 10056789010003 Customer 100999888700003'), '10056789010003'); // never the customer's
   assert.equal(repairTrn(null, 'Customer TRN 100999888700003'), null);
 });
 

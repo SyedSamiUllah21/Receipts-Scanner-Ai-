@@ -125,8 +125,14 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
     if (mine !== run.current) return;
     if (!r.data) { setBillError(r.error); setPhase('manual'); return; }
     const x = r.data.extraction;
-    await saveExtraction(file.id, x);
-    const same = await findDuplicate(file, x, claim?.id);
+    let same: string | null;
+    try {
+      await saveExtraction(file.id, x);
+      same = await findDuplicate(file, x, claim?.id);
+    } catch {
+      if (mine === run.current) { setBillError('This browser could not save the reading. Try again.'); setPhase('manual'); }
+      return;
+    }
     if (mine !== run.current) return;
     setExtraction(x);
     setDuplicate(same);
@@ -138,9 +144,10 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
     const mine = ++run.current;
     lastFile.current = original;
     setBillError(''); setSaved(null); setExtraction(null); setDuplicate(null);
-    // Values read from the previous bill must not survive into this one.
-    setFields((f) => ({ ...f, ...Object.fromEntries([...auto].map((k) => [k, EMPTY[k]])) }));
+    // Values from the previous bill must not survive into this one, even if someone corrected them by hand.
+    setFields((f) => ({ ...f, ...Object.fromEntries([...auto, ...FROM_BILL].map((k) => [k, EMPTY[k]])) }));
     if (claim) touched.current = new Set();
+    FROM_BILL.forEach((k) => touched.current.delete(k));
     setAuto(new Set());
     setBill({ url: URL.createObjectURL(original), pdf: original.type === 'application/pdf', name: original.name });
     setPhase('uploading');
