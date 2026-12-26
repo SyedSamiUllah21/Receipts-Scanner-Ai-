@@ -28,6 +28,8 @@ type Key = keyof ClaimFields;
 type Money = 'total' | 'vat_amount' | 'advance' | 'balance';
 /** Every receipt should give these. If one is missing, say so instead of leaving a blank box. */
 const FROM_BILL: Key[] = ['vendor', 'bill_date', 'invoice_no', 'total', 'vat_amount', 'vendor_trn'];
+/** These describe the bill itself, so a new bill always replaces them. */
+const BILL_ONLY: Key[] = [...FROM_BILL, 'doc_type', 'billed_to', 'vendor_phone', 'vendor_address', 'advance', 'balance', 'handwriting'];
 
 /** Phone photos can be over 10 MB. Shrink them so uploads are quick and stay under hosting limits. */
 async function prepare(file: File): Promise<File> {
@@ -151,9 +153,9 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
     lastFile.current = original;
     setBillError(''); setSaved(null); setExtraction(null); setDuplicate(null);
     // Values from the previous bill must not survive into this one, even if someone corrected them by hand.
-    setFields((f) => ({ ...f, ...Object.fromEntries([...auto, ...FROM_BILL].map((k) => [k, EMPTY[k]])) }));
+    setFields((f) => ({ ...f, ...Object.fromEntries([...auto, ...BILL_ONLY].map((k) => [k, EMPTY[k]])) }));
     if (claim) touched.current = new Set();
-    FROM_BILL.forEach((k) => touched.current.delete(k));
+    BILL_ONLY.forEach((k) => touched.current.delete(k));
     setAuto(new Set());
     setBill({ url: URL.createObjectURL(original), pdf: original.type === 'application/pdf', name: original.name });
     setPhase('uploading');
