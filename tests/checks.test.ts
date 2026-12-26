@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { asciiDigits, billAddsUp, doubts, dupKey, fieldErrors, isRealDate, repairTrn, runChecks } from '../lib/checks.ts';
+import type { ClaimFields, Extraction } from '../lib/types.ts';
+
+const bill: Extraction = {
+  vendor: 'QuickMart', title: 'Refreshments', bill_date: '2026-12-19', invoice_no: 'QM017-261219-1724', currency: null,
+  subtotal: 400, discount: null, vat_amount: 20, total: 420, vendor_trn: null, billed_to: null, is_tax_invoice: false,
+  payment_method: 'Cash', vehicle_no: null, generator_no: null, job_no: null, category: 'Meals & refreshments', description: 'Drinks',
+  items: [150, 120, 130].map((total) => ({ description: 'x', qty: 1, unit_price: total, total })),
+};
+const claim: ClaimFields = {
+  account: 'Petty Cash', company: 'Noble Equipment', title: 'Refreshments', vendor: 'QuickMart', bill_date: '2026-12-19',
+  invoice_no: 'QM017', currency: 'AED', total: 420, vat_amount: 20, vendor_trn: '123456789012345', vehicle_no: '', generator_no: '', job_no: '',
+  category: 'Other', description: 'Drinks',
+};
+const warnings = (c: ClaimFields, x: Extraction | null) => runChecks(c, x, '2026-12-25').filter((k) => k.level === 'warn').map((k) => k.id);
+
+test('totals: catches misreads, accepts VAT-inclusive prices and discounts', () => {
+  assert.equal(billAddsUp(bill), true);
+  assert.equal(billAddsUp({ ...bill, total: 420000 }), false);
+  assert.equal(billAddsUp({ ...bill, items: [{ description: 'x', qty: 1, unit_price: 500, total: 500 }] }), false); // items disagree
+  assert.equal(billAddsUp({ ...bill, items: [], subtotal: 420 }), true);
+  assert.equal(billAddsUp({ ...bill, discount: 20, total: 400 }), true);
+  assert.equal(billAddsUp({ ...bill, other_charges: 40, total: 460 }), true);
+  assert.equal(billAddsUp({ ...bill, other_charges: 40, total: 470 }), false);
+  assert.equal(billAddsUp({ ...bill, items: [], subtotal: null }), null);
+});
+
+test('checks flag a missing name and currency, a changed amount and an old bill', () => {
+  assert.deepEqual(warnings(claim, bill), ['name', 'tax', 'currency']);
+  assert.deepEqual(warnings(claim, { ...bill, billed_to: 'NOBLE EQUIPMENT L.L.C', currency: 'AED', is_tax_invoice: true }), []);
+  assert.ok(warnings({ ...claim, total: 750 }, bill).includes('total'));
+  assert.ok(warnings({ ...claim, bill_date: '2026-01-01' }, bill).includes('old'));
+  assert.deepEqual(warnings(claim, null), ['manual']);
+  assert.deepEqual(warnings({ ...claim, vendor_trn: '', vat_amount: null }, null), ['manual', 'missing']);
+});
+
+test('submission rules', () => {
+  assert.deepEqual(fieldErrors(claim, '2026-12-25'), {});
+  const bad = fieldErrors({ ...claim, bill_date: '2026-12-26', total: 0, vendor_trn: '123', category: '' }, '2026-12-25');
+  assert.deepEqual(Object.keys(bad).sort(), ['bill_date', 'category', 'total', 'vendor_trn']);
+  assert.equal(isRealDate('2026-02-30'), false);
+});
+
+test('duplicate key ignores spacing and case, and needs both parts', () => {
+  assert.equal(dupKey('Quick Mart', 'qm-01'), dupKey('QUICKMART', 'QM 01'));
+  assert.equal(dupKey('QuickMart', ''), null);
+});
+
+test('Arabic digits become ordinary digits', () => {
+  assert.equal(asciiDigits('\u0661\u0662\u066C\u0663\u0664\u0665\u066B\u0666\u0667'), '12345.67');
+  assert.equal(asciiDigits('\u06F4\u06F5 AB-9'), '45 AB-9');
+});
+
+test('a misread TRN is repaired only when the bill has one clear candidate', () => {
+  assert.equal(repairTrn('10056789010003', 'TRN: 100567890100003'), '100567890100003');
+  assert.equal(repairTrn('10056789010003', 'TRN 100567890100003 Customer 100999888700003'), '10056789010003');
+  assert.equal(repairTrn(null, 'Customer TRN 100999888700003'), null);
+});
+
+test('values that disagree with the full text are flagged', () => {
+  const raw_text = 'QuickMart\nSubtotal 400.00\nTax 20.00\nTotal: 1,420.00\nRef: #QM017-261219-1724';
+  assert.deepEqual(doubts({ ...bill, raw_text, total: 1420 }), []);
+  assert.deepEqual(doubts({ ...bill, raw_text, total: 1470, invoice_no: 'QM017-261219-1742' }), ['total', 'invoice_no']);
+  assert.deepEqual(doubts({ ...bill, raw_text: 'QM017-261219-1724 \u0662\u0660,\u0660\u0660 \u0664\u0662\u0660,\u0660\u0660' }), []);
+  assert.deepEqual(doubts({ ...bill, raw_text: 'QM017-261219-1724 20.00 420.00 TRN 10077655400003', vendor_trn: '10077655400003' }), ['vendor_trn']);
+  assert.ok(warnings(claim, { ...bill, raw_text }).includes('doubt'));
+  assert.ok(!warnings({ ...claim, total: 1420 }, { ...bill, raw_text }).includes('doubt'));
+});

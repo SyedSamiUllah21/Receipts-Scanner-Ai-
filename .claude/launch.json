@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "petty-cash", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 3000 },
+    { "name": "petty-cash-test", "runtimeExecutable": "node", "runtimeArgs": ["tests/dev.mjs"], "port": 3001 },
+    { "name": "fake-gemini", "runtimeExecutable": "node", "runtimeArgs": ["tests/fake-gemini.mjs"], "port": 4010 }
+  ]
+}
