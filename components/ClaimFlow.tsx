@@ -184,7 +184,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
     setBillError(''); setShowErrors(false); setDoneId(null); setDirection(-1); setStep(1);
   }
 
-  const unsure = extraction ? (doubts(extraction) as Key[]) : [];
+  const unsure = extraction ? (doubts(extraction, today) as Key[]) : [];
   const control = (key: Key) => ({
     id: key,
     'aria-invalid': showErrors && !!errors[key],

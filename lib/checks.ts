@@ -73,22 +73,28 @@ export function repairTrn(trn: string | null, rawText: string | null | undefined
   return found.size === 1 ? [...found][0] : trn;
 }
 
-const DOUBTABLE = { total: 'total', vat_amount: 'VAT amount', invoice_no: 'invoice number', vendor_trn: 'vendor TRN' } as const;
+const DOUBTABLE = { bill_date: 'bill date', total: 'total', vat_amount: 'VAT amount', invoice_no: 'invoice number', vendor_trn: 'vendor TRN' } as const;
 export type Doubt = keyof typeof DOUBTABLE;
 
-/** Gemini gives each value twice: as a field and inside the full text. Returns the fields where the two disagree. */
-export function doubts(x: Extraction): Doubt[] {
-  if (!x.raw_text) return [];
+const daysOld = (date: string, todayIso: string) => (Date.parse(todayIso) - Date.parse(date)) / 86_400_000;
+
+/**
+ * Gemini gives each value twice: as a field and inside the full text. Returns the fields where the two disagree.
+ * A date over a year old is also doubtful: a handwritten 26 is easily read as 20.
+ */
+export function doubts(x: Extraction, todayIso: string): Doubt[] {
+  const oldDate: Doubt[] = x.bill_date && daysOld(x.bill_date, todayIso) > 365 ? ['bill_date'] : [];
+  if (!x.raw_text) return oldDate;
   const text = asciiDigits(x.raw_text);
   const letters = plain(text);
   // "84,00" is a decimal comma (common on Arabic bills); "1,250" is a thousands comma.
   const numbers = (text.match(/\d[\d,]*(\.\d+)?/g) ?? []).map((n) => Number(n.replace(/,(\d{2})$/, '.$1').replace(/,/g, '')));
-  return (Object.keys(DOUBTABLE) as Doubt[]).filter((key) => {
+  return oldDate.concat((Object.keys(DOUBTABLE) as Doubt[]).filter((key) => {
     const v = x[key];
-    if (v == null) return false;
+    if (v == null || key === 'bill_date') return false;
     if (key === 'vendor_trn' && String(v).length !== 15) return true;
     return typeof v === 'number' ? !numbers.some((n) => Math.abs(n - v) < 0.005) : !letters.includes(plain(v));
-  });
+  }));
 }
 
 /** Things Operations should look at. They never block a claim. */
@@ -108,7 +114,7 @@ export function runChecks(f: ClaimFields, x: Extraction | null, todayIso: string
       add('total', near(f.total, x.total), 'Claimed amount matches the bill',
         `Claimed ${money(f.total, f.currency)}, but the bill reads ${money(x.total, x.currency ?? f.currency)}`);
     }
-    const unsure = doubts(x).filter((k) => f[k] === x[k]); // not needed once someone has corrected the value
+    const unsure = doubts(x, todayIso).filter((k) => f[k] === x[k]); // not needed once someone has corrected the value
     if (unsure.length) out.push({ id: 'doubt', level: 'warn', text: `Compare with the bill, the reading is unsure: ${unsure.map((k) => DOUBTABLE[k]).join(', ')}` });
     if (f.company) {
       const billed = plain(x.billed_to);
@@ -124,7 +130,7 @@ export function runChecks(f: ClaimFields, x: Extraction | null, todayIso: string
   const missing = [!f.invoice_no.trim() && 'invoice number', f.vat_amount == null && 'VAT amount', !f.vendor_trn && 'vendor TRN'].filter(Boolean);
   if (missing.length) out.push({ id: 'missing', level: 'warn', text: `Not given: ${missing.join(', ')}` });
   if (isRealDate(f.bill_date)) {
-    const days = (Date.parse(todayIso) - Date.parse(f.bill_date)) / 86_400_000;
+    const days = daysOld(f.bill_date, todayIso);
     if (days > 90) out.push({ id: 'old', level: 'warn', text: `Bill is ${Math.round(days)} days old` });
   }
   return out;

@@ -96,6 +96,9 @@ export const cases = [
   { id: '28-small-far-photo', note: 'Receipt small in the photo', css: 'transform:scale(.55) rotate(3deg)', cat: ['Fuel'],
     html: slip(`<h1 class="c">Oryx Petrol</h1><p class="c">Tax Invoice</p>TRN 100223344500003${hr}Slip: 5503817<br>Date: 23/12/2026<br>Vehicle: SHJ 1 77402${hr}${row('Super 98 60.00L', '198.00')}${row('Incl. VAT 5%', '9.43')}${row('TOTAL AED', '198.00', 'big')}`),
     truth: { vendor: 'Oryx Petrol', bill_date: '2026-12-23', invoice_no: '5503817', currency: 'AED', total: 198, vat_amount: 9.43, vendor_trn: '100223344500003', vehicle_no: 'SHJ 1 77402', is_tax_invoice: true } },
+  { id: '29-old-date', note: 'Really from 2020: the year must not be changed', old: true, cat: ['Site materials & tools'],
+    html: slip(`<h1 class="c">Hatta Building Supplies</h1><p class="c">TAX INVOICE</p>TRN 100443322100003${hr}Invoice: HB-4471<br><span style="font:30px 'Ink Free'">Date: 15-12-20</span>${hr}${row('Plywood sheet x2', '160.00')}${row('VAT 5%', '8.00')}${row('Total AED', '168.00', 'big')}`),
+    truth: { vendor: 'Hatta Building Supplies', bill_date: '2020-12-15', invoice_no: 'HB-4471', currency: 'AED', total: 168, vat_amount: 8, vendor_trn: '100443322100003', is_tax_invoice: true } },
 ].map((c) => ({ ...c, truth: { ...base, ...c.truth } }));
 
 export const page = (c) => `<!doctype html><meta charset="utf-8"><style>

@@ -61,11 +61,20 @@ test('a misread TRN is repaired only when the bill has one clear candidate', () 
 });
 
 test('values that disagree with the full text are flagged', () => {
+  const day = '2026-12-25';
   const raw_text = 'QuickMart\nSubtotal 400.00\nTax 20.00\nTotal: 1,420.00\nRef: #QM017-261219-1724';
-  assert.deepEqual(doubts({ ...bill, raw_text, total: 1420 }), []);
-  assert.deepEqual(doubts({ ...bill, raw_text, total: 1470, invoice_no: 'QM017-261219-1742' }), ['total', 'invoice_no']);
-  assert.deepEqual(doubts({ ...bill, raw_text: 'QM017-261219-1724 \u0662\u0660,\u0660\u0660 \u0664\u0662\u0660,\u0660\u0660' }), []);
-  assert.deepEqual(doubts({ ...bill, raw_text: 'QM017-261219-1724 20.00 420.00 TRN 10077655400003', vendor_trn: '10077655400003' }), ['vendor_trn']);
+  assert.deepEqual(doubts({ ...bill, raw_text, total: 1420 }, day), []);
+  assert.deepEqual(doubts({ ...bill, raw_text, total: 1470, invoice_no: 'QM017-261219-1742' }, day), ['total', 'invoice_no']);
+  assert.deepEqual(doubts({ ...bill, raw_text: 'QM017-261219-1724 \u0662\u0660,\u0660\u0660 \u0664\u0662\u0660,\u0660\u0660' }, day), []);
+  assert.deepEqual(doubts({ ...bill, raw_text: 'QM017-261219-1724 20.00 420.00 TRN 10077655400003', vendor_trn: '10077655400003' }, day), ['vendor_trn']);
   assert.ok(warnings(claim, { ...bill, raw_text }).includes('doubt'));
   assert.ok(!warnings({ ...claim, total: 1420 }, { ...bill, raw_text }).includes('doubt'));
+});
+
+test('a bill date over a year old is flagged until someone changes it', () => {
+  const x = { ...bill, bill_date: '2020-12-15' };
+  assert.deepEqual(doubts(x, '2026-12-26'), ['bill_date']);
+  assert.deepEqual(doubts({ ...bill, bill_date: '2026-12-15' }, '2026-12-26'), []);
+  assert.ok(warnings({ ...claim, bill_date: '2020-12-15' }, x).includes('doubt'));
+  assert.ok(!warnings({ ...claim, bill_date: '2026-12-15' }, x).includes('doubt'));
 });

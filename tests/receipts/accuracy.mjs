@@ -3,7 +3,7 @@
 // Usage: node tests/receipts/accuracy.mjs [url] [runs] [id,id]
 import fs from 'node:fs';
 import path from 'node:path';
-import { billAddsUp, doubts } from '../../lib/checks.ts';
+import { billAddsUp, doubts, today } from '../../lib/checks.ts';
 import { cases } from './cases.mjs';
 
 const [url = 'http://localhost:3000', runs = '1', only] = process.argv.slice(2);
@@ -39,7 +39,7 @@ async function test({ c, run }) {
   if (c.items) mark('line items', x.items.length === c.items, c.items, x.items.length);
   if (c.id !== '19-not-a-bill') mark('total check', billAddsUp(x) === null || billAddsUp(x) === (c.addsUp ?? true), c.addsUp ?? true, billAddsUp(x));
 
-  const flagged = doubts(x);
+  const flagged = doubts(x, today('Asia/Dubai')).filter((k) => !(k === 'bill_date' && c.old)); // an old date is always flagged
   const misread = flagged.filter((k) => !same(k, c.truth[k], x[k]));
   mark('false alarms', flagged.length === misread.length, 'none', flagged);
 
