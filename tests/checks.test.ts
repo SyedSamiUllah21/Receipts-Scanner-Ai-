@@ -71,10 +71,12 @@ test('values that disagree with the full text are flagged', () => {
   assert.ok(!warnings({ ...claim, total: 1420 }, { ...bill, raw_text }).includes('doubt'));
 });
 
-test('a bill date over a year old is flagged until someone changes it', () => {
+test('an old bill date is flagged until someone changes it', () => {
   const x = { ...bill, bill_date: '2020-12-15' };
   assert.deepEqual(doubts(x, '2026-12-26'), ['bill_date']);
-  assert.deepEqual(doubts({ ...bill, bill_date: '2026-12-15' }, '2026-12-26'), []);
+  assert.deepEqual(doubts({ ...bill, bill_date: '2025-12-28' }, '2026-12-26'), ['bill_date']); // wrong by one year
+  assert.deepEqual(doubts({ ...bill, bill_date: '2026-09-27' }, '2026-12-26'), []); // 90 days
+  assert.deepEqual(doubts({ ...bill, bill_date: '2026-09-26' }, '2026-12-26'), ['bill_date']);
   assert.ok(warnings({ ...claim, bill_date: '2020-12-15' }, x).includes('doubt'));
   assert.ok(!warnings({ ...claim, bill_date: '2026-12-15' }, x).includes('doubt'));
 });

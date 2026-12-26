@@ -76,14 +76,15 @@ export function repairTrn(trn: string | null, rawText: string | null | undefined
 const DOUBTABLE = { bill_date: 'bill date', total: 'total', vat_amount: 'VAT amount', invoice_no: 'invoice number', vendor_trn: 'vendor TRN' } as const;
 export type Doubt = keyof typeof DOUBTABLE;
 
+const OLD_DAYS = 90;
 const daysOld = (date: string, todayIso: string) => (Date.parse(todayIso) - Date.parse(date)) / 86_400_000;
 
 /**
  * Gemini gives each value twice: as a field and inside the full text. Returns the fields where the two disagree.
- * A date over a year old is also doubtful: a handwritten 26 is easily read as 20.
+ * An old date is also doubtful: a handwritten 26 is easily read as 20 or 25.
  */
 export function doubts(x: Extraction, todayIso: string): Doubt[] {
-  const oldDate: Doubt[] = x.bill_date && daysOld(x.bill_date, todayIso) > 365 ? ['bill_date'] : [];
+  const oldDate: Doubt[] = x.bill_date && daysOld(x.bill_date, todayIso) > OLD_DAYS ? ['bill_date'] : [];
   if (!x.raw_text) return oldDate;
   const text = asciiDigits(x.raw_text);
   const letters = plain(text);
@@ -131,7 +132,7 @@ export function runChecks(f: ClaimFields, x: Extraction | null, todayIso: string
   if (missing.length) out.push({ id: 'missing', level: 'warn', text: `Not given: ${missing.join(', ')}` });
   if (isRealDate(f.bill_date)) {
     const days = daysOld(f.bill_date, todayIso);
-    if (days > 90) out.push({ id: 'old', level: 'warn', text: `Bill is ${Math.round(days)} days old` });
+    if (days > OLD_DAYS) out.push({ id: 'old', level: 'warn', text: `Bill is ${Math.round(days)} days old` });
   }
   return out;
 }
