@@ -45,7 +45,7 @@ export function claimFacts(f: ClaimFields): [string, string][] {
     ['Total', amount(f.total)], ['VAT', amount(f.vat_amount)], ['Advance paid', amount(f.advance)], ['Balance due', amount(f.balance)],
     ['Vendor TRN', f.vendor_trn], ['Vendor phone', f.vendor_phone], ['Vendor address', f.vendor_address], ['Made out to', f.billed_to],
     ['Vehicle no.', f.vehicle_no], ['Generator no.', f.generator_no], ['Job / LPO no.', f.job_no],
-    ['Category', f.category], ['Payment account', f.account], ['Company', f.company], ['What was it for?', f.description], ['Handwriting on the bill', f.handwriting],
+    ['Category', f.category], ['Payment account', f.account], ['Company', f.company], ['Description', f.description], ['Handwriting on the bill', f.handwriting],
   ];
 }
 
@@ -60,7 +60,7 @@ export function fieldErrors(f: ClaimFields, todayIso: string): Partial<Record<ke
   else if (f.vat_amount && f.total && f.vat_amount > f.total) e.vat_amount = 'VAT cannot be more than the total.';
   if (f.vendor_trn && !/^\d{15}$/.test(f.vendor_trn)) e.vendor_trn = 'TRN must be 15 digits.';
   if (!f.category) e.category = 'Choose a category.';
-  if (!f.description.trim()) e.description = 'Describe what the expense was for.';
+  if (!f.description.trim()) e.description = 'Enter a description.';
   return e;
 }
 

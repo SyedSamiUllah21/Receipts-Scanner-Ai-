@@ -313,7 +313,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
                       <option value="">Choose category…</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}
                     </select>
                   ))}
-                  {field('description', 'What was it for? *', <textarea {...control('description')} rows={3} maxLength={1000} placeholder="e.g. Diesel for generator at Site 4, JAFZA" value={fields.description} onChange={(e) => set('description', e.target.value)} />, true)}
+                  {field('description', 'Description *', <textarea {...control('description')} rows={3} maxLength={1000} placeholder="e.g. Diesel for generator at Site 4, JAFZA" value={fields.description} onChange={(e) => set('description', e.target.value)} />, true)}
                 </div>
                 <h2 className="more">Also on the bill</h2>
                 <div className="grid">
