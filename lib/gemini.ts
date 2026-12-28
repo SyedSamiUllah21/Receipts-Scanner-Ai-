@@ -219,6 +219,7 @@ function openRouterRequest({ model, key }: Route, data: string, mime: string, ta
     body: {
       model,
       max_tokens: 8_000,
+      temperature: 0, // the same bill should read the same way each time
       messages: [
         { role: 'system', content: task.system },
         { role: 'user', content: [
@@ -226,7 +227,7 @@ function openRouterRequest({ model, key }: Route, data: string, mime: string, ta
           { type: 'image_url', image_url: { url } },
         ] },
       ],
-      reasoning: { effort: 'none' }, // thinking took 30 to 40 seconds more, over the time limit, and did not read better
+      reasoning: { effort: 'none' }, // thinking took a handwritten bill from about 20 seconds to 59, over the time limit
       response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: task.schema } },
       provider: { require_parameters: true, data_collection: 'allow' }, // free models are refused without it
     },
