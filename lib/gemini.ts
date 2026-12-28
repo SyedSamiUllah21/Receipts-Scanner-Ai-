@@ -152,6 +152,7 @@ function firstAnswer(list: Route[], file: Buffer, mime: string): Promise<Extract
     const attempts = list.length * 2; // a second try for each route
     let started = 0;
     let failed = 0;
+    let badKeys = 0;
     let timer: NodeJS.Timeout | undefined;
     let lastError: unknown;
     const next = () => {
@@ -164,9 +165,10 @@ function firstAnswer(list: Route[], file: Buffer, mime: string): Promise<Extract
         (x) => { clearTimeout(timer); resolve(x); },
         (e) => {
           failed++;
+          if (e.code === 'bad_key') badKeys++;
           lastError = e;
-          const allTried = started >= list.length;
-          if (failed === attempts || signal.aborted || (e.code === 'bad_key' && allTried && failed === started)) { clearTimeout(timer); reject(e); }
+          const allTried = started >= list.length; // when only one of the two keys is refused, the other still gets its second try
+          if (failed === attempts || signal.aborted || (allTried && badKeys === started)) { clearTimeout(timer); reject(e); }
           else if (!allTried) next(); // go straight on, also when a slower attempt is still running
           else if (failed === started) { clearTimeout(timer); timer = setTimeout(next, HEAD_START); } // every route has refused: pause before trying again
         },
