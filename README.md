@@ -5,7 +5,7 @@ Next.js app: capture a bill, an AI model reads it, the user checks it, Operation
 ## Run
 
 1. `npm install`
-2. Copy `.env.example` to `.env.local` and add `OPENROUTER_API_KEY`, and `OPENROUTER_API_KEY_BACKUP` if you have a second key.
+2. Copy `.env.example` to `.env.local` and add `GEMINI_API_KEY`.
 3. `npm run dev`, then open http://localhost:3000
 
 Without a key everything works except automatic reading; details are typed in by hand.
@@ -20,15 +20,14 @@ Without a key everything works except automatic reading; details are typed in by
 
 This is a demo: bills and claims stay in the visitor's own browser (`lib/db.ts`, IndexedDB). Another person or device
 does not see them, and clearing site data deletes them. The server only passes a bill to the models and keeps nothing.
-Photos go to Particle-1, a free model on OpenRouter, and **its provider, Particle AI, may keep them and train on them**. If the main key
-is refused or slow, the backup key is tried. No paid model is used. PDFs can be attached, but their details are typed in by hand.
-There is no sign-in, so anyone with the link can use up the OpenRouter free limit.
+Google Gemini reads photos and PDFs. On Gemini's free tier, **Google may use what is sent to improve its products**; on the paid tier it does not.
+There is no sign-in, so anyone with the link can use up the Gemini quota.
 
 ## Deploy on Vercel
 
-Set `OPENROUTER_API_KEY` and `OPENROUTER_API_KEY_BACKUP` in the project's environment variables. Pushes to `main` deploy automatically.
+Set `GEMINI_API_KEY` in the project's environment variables. Pushes to `main` deploy automatically.
 
 ## Test
 
 - `npm test`: totals, dates, duplicates and misread checks
-- `node tests/receipts/make.mjs`, then `node tests/receipts/accuracy.mjs`: 31 sample receipts against the real models
+- `node tests/receipts/make.mjs`, then `node tests/receipts/accuracy.mjs`: 31 sample receipts against real Gemini

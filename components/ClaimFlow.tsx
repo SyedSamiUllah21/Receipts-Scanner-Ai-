@@ -271,7 +271,7 @@ export function ClaimFlow({ today, returned }: { today: string; returned: { clai
             ) : step === 1 ? (
               <>
                 <h1>Capture your bill</h1>
-                <p className="lead">Take a clear photo of the whole bill, or upload one. We’ll read the details for you. You can also attach a PDF, but you fill in its details yourself.</p>
+                <p className="lead">Take a clear photo of the whole bill, or upload a photo or PDF. We’ll read the details for you.</p>
                 <ScanBill phase={phase} bill={bill} extraction={extraction} error={billError} onFile={addBill}
                   onRetry={() => (saved ? read(saved, run.current) : lastFile.current && addBill(lastFile.current))} />
                 {duplicate && <p className="note warn">This bill looks like claim {duplicate}. Check before you submit it again.</p>}

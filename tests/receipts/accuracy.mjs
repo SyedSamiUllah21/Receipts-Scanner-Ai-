@@ -1,5 +1,5 @@
 // Uploads every test receipt to a running app, and compares each field with the known answer.
-// Uses real model calls, 1 or 2 for most photos, from a free limit of 50 a day. Reads start 4.6 seconds apart.
+// Uses real Gemini calls. The free tier allows 15 reads a minute, so reads start 4.6 seconds apart.
 // Usage: node tests/receipts/accuracy.mjs [url] [runs] [id,id]
 import fs from 'node:fs';
 import path from 'node:path';
