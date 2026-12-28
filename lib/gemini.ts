@@ -104,17 +104,18 @@ export function cleanResult(raw: unknown): Extraction {
 
 const readTask = (): Task<Extraction> => ({ system: SYSTEM, ask: `Today is ${today(TIME_ZONE)}. Read this bill.`, schema, parse: cleanResult });
 
-type Route = { model: string; key: string };
+type Route = { model: string; key: string; name: string };
 
-/** The Gemini models that can read a bill, in the order to try. */
+/** Where a bill can be read, in the order to try: each Gemini model with the main key, then each with the backup key. */
 function routes(): Route[] {
-  const key = process.env.GEMINI_API_KEY;
-  const models = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.6-flash';
-  return key ? models.split(',').map((m) => m.trim()).filter(Boolean).map((model) => ({ model, key })) : [];
+  const env = process.env;
+  const models = (env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.6-flash').split(',').map((m) => m.trim()).filter(Boolean);
+  const list = (key: string | undefined, label: string): Route[] => (key ? models.map((model) => ({ model, key, name: `${model} (${label} key)` })) : []);
+  return [...list(env.GEMINI_API_KEY, 'main'), ...list(env.GEMINI_API_KEY_BACKUP, 'backup')];
 }
 
 const HEAD_START = 8_000; // how long an attempt gets before another one starts beside it
-const PAUSE = 3_000; // between tries once every model has refused
+const PAUSE = 3_000; // between tries once every route has refused
 const MAX_RUNNING = 2; // a slow bill may use two reads of the free limit at the same time, not more
 const MAX_FAILED = 4; // answers that could not be used. Refusals are retried until the time is up
 const TIME_LIMIT = 48_000; // with TRN_LIMIT, must stay inside the route's 60 seconds
@@ -160,7 +161,7 @@ function firstAnswer(list: Route[], file: Buffer, mime: string): Promise<Extract
           if (e.code === 'failed') failed++;
           if (e.code === 'bad_key' || e.code === 'used_up') dead++;
           const allTried = started >= list.length;
-          // Each model has its own daily limit, so when one is used up the other still gets more tries.
+          // A route that is refused for good does not stop the others from getting more tries.
           if (signal.aborted || failed === MAX_FAILED || (allTried && dead === started)) reject(e);
           else if (allTried) timer = setTimeout(next, PAUSE);
           else next();
@@ -234,7 +235,7 @@ function answerText(reply: string): string {
 
 /** Sends the bill to one model and returns its checked answer. */
 async function askModel<T>(route: Route, file: Buffer, mime: string, signal: AbortSignal, task: Task<T>): Promise<T> {
-  const name = route.model;
+  const { name } = route;
   const { url, headers, body } = googleRequest(route, file.toString('base64'), mime, task);
   let status: number;
   let reply: string;

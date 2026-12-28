@@ -5,7 +5,7 @@ Next.js app: capture a bill, an AI model reads it, the user checks it, Operation
 ## Run
 
 1. `npm install`
-2. Copy `.env.example` to `.env.local` and add `GEMINI_API_KEY`.
+2. Copy `.env.example` to `.env.local` and add `GEMINI_API_KEY`, and `GEMINI_API_KEY_BACKUP` if you have a second key.
 3. `npm run dev`, then open http://localhost:3000
 
 Without a key everything works except automatic reading; details are typed in by hand.
@@ -25,7 +25,7 @@ There is no sign-in, so anyone with the link can use up the Gemini quota.
 
 ## Deploy on Vercel
 
-Set `GEMINI_API_KEY` in the project's environment variables. Pushes to `main` deploy automatically.
+Set `GEMINI_API_KEY` and `GEMINI_API_KEY_BACKUP` in the project's environment variables. Pushes to `main` deploy automatically.
 
 ## Test
 
