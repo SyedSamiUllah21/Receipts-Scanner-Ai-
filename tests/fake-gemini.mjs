@@ -1,4 +1,4 @@
-// Stands in for Gemini so the app can be tested without an API key or cost.
+// Stands in for OpenRouter so the app can be tested without an API key or cost.
 // Always answers with the QuickMart sample bill. Usage: node tests/fake-gemini.mjs
 import http from 'node:http';
 
@@ -13,14 +13,14 @@ const answer = {
 };
 
 http.createServer((req, res) => {
-  if (req.method !== 'POST') return res.end('Fake Gemini');
+  if (req.method !== 'POST') return res.end('Fake OpenRouter');
   let body = '';
   req.on('data', (d) => (body += d)).on('end', () => {
-    const { model, store, input } = JSON.parse(body);
-    console.log(req.method, req.url, { model, store, type: input[1].type, mime: input[1].mime_type, bytes: input[1].data.length });
+    const { model, messages } = JSON.parse(body);
+    console.log(req.method, req.url, { model, type: messages[1].content[1].type, bytes: body.length });
     setTimeout(() => {
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(answer) }] }] }));
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }));
     }, 2500);
   });
-}).listen(4010, '127.0.0.1', () => console.log('Fake Gemini on http://127.0.0.1:4010'));
+}).listen(4010, '127.0.0.1', () => console.log('Fake OpenRouter on http://127.0.0.1:4010'));

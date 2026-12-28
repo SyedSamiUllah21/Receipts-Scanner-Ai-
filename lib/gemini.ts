@@ -104,27 +104,28 @@ export function cleanResult(raw: unknown): Extraction {
 
 const readTask = (): Task<Extraction> => ({ system: SYSTEM, ask: `Today is ${today(TIME_ZONE)}. Read this bill.`, schema, parse: cleanResult });
 
-type Route = { via: 'google' | 'openrouter'; model: string; key: string };
+type Route = { model: string; key: string; name: string };
 
 /** Free OpenRouter models are paid for with the data: the provider may keep the bill and train on it. */
 const isFree = (route: Route) => route.model.endsWith(':free');
 
 /**
- * Where a bill can be read, in the order to try: the free model through OpenRouter, then Gemini from Google's own API,
- * then Gemini through OpenRouter (paid). The free model reads images only, so a PDF starts with Gemini.
+ * Where a bill can be read, in the order to try. Everything goes through OpenRouter: the free model with the main key,
+ * then with the backup key, then the paid model with each key. The free model reads images only, so a PDF starts with the paid one.
  */
 function routes(mime: string): Route[] {
   const env = process.env;
-  const list = (via: Route['via'], key: string | undefined, models: string): Route[] =>
-    key ? models.split(',').map((m) => m.trim()).filter(Boolean).map((model) => ({ via, model, key })) : [];
+  const list = (models: string): Route[] =>
+    models.split(',').map((m) => m.trim()).filter(Boolean).flatMap((model) => [
+      { model, key: env.OPENROUTER_API_KEY ?? '', name: `${model} (main key)` },
+      { model, key: env.OPENROUTER_API_KEY_BACKUP ?? '', name: `${model} (backup key)` },
+    ]).filter((route) => route.key);
   return [
-    ...(mime === 'application/pdf' ? [] : list('openrouter', env.OPENROUTER_API_KEY, env.OPENROUTER_FREE_MODEL ?? 'particle-ai/particle-1:free')),
-    ...list('google', env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-3.5-flash-lite,gemini-3.6-flash'),
-    ...list('openrouter', env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite'),
+    ...(mime === 'application/pdf' ? [] : list(env.OPENROUTER_FREE_MODEL ?? 'particle-ai/particle-1:free')),
+    ...list(env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite'),
   ];
 }
 
-const ATTEMPTS = 8; // a second try for each of the four routes; they start 8 seconds apart, so all fit in the time limit
 const HEAD_START = 8_000; // how long an attempt gets before another one starts beside it
 const TIME_LIMIT = 48_000; // with TRN_LIMIT, must stay inside the route's 60 seconds
 const TRN_LIMIT = 8_000;
@@ -148,20 +149,24 @@ function firstAnswer(list: Route[], file: Buffer, mime: string): Promise<Extract
   const stop = new AbortController();
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(TIME_LIMIT)]);
   return new Promise<Extraction>((resolve, reject) => {
+    const attempts = list.length * 2; // a second try for each route
     let started = 0;
     let failed = 0;
     let timer: NodeJS.Timeout | undefined;
+    let lastError: unknown;
     const next = () => {
       clearTimeout(timer);
-      if (started >= ATTEMPTS || signal.aborted) return;
+      if (signal.aborted && failed === started) return reject(lastError); // time ran out during a pause, so no attempt is left to report it
+      if (started >= attempts || signal.aborted) return;
       const route = list[started++ % list.length];
       timer = setTimeout(next, HEAD_START);
       askModel(route, file, mime, signal, readTask()).then(
         (x) => { clearTimeout(timer); resolve(x); },
         (e) => {
           failed++;
+          lastError = e;
           const allTried = started >= list.length;
-          if (failed === ATTEMPTS || signal.aborted || (e.code === 'bad_key' && allTried && failed === started)) { clearTimeout(timer); reject(e); }
+          if (failed === attempts || signal.aborted || (e.code === 'bad_key' && allTried && failed === started)) { clearTimeout(timer); reject(e); }
           else if (!allTried) next(); // go straight on, also when a slower attempt is still running
           else if (failed === started) { clearTimeout(timer); timer = setTimeout(next, HEAD_START); } // every route has refused: pause before trying again
         },
@@ -204,24 +209,6 @@ async function rereadTrn(trn: string, list: Route[], file: Buffer, mime: string)
 
 type Task<T> = { system: string; ask: string; schema: object; parse: (raw: unknown) => T };
 
-function googleRequest({ model, key }: Route, data: string, mime: string, task: Task<unknown>) {
-  return {
-    url: `${process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com'}/v1beta/interactions`,
-    headers: { 'x-goog-api-key': key },
-    body: {
-      model,
-      store: false,
-      system_instruction: task.system,
-      input: [
-        { type: 'text', text: task.ask },
-        { type: mime === 'application/pdf' ? 'document' : 'image', data, mime_type: mime },
-      ],
-      generation_config: { thinking_level: 'low' },
-      response_format: { type: 'text', mime_type: 'application/json', schema: task.schema },
-    },
-  };
-}
-
 function openRouterRequest(route: Route, data: string, mime: string, task: Task<unknown>) {
   const { model, key } = route;
   const url = `data:${mime};base64,${data}`;
@@ -246,25 +233,17 @@ function openRouterRequest(route: Route, data: string, mime: string, task: Task<
   };
 }
 
-/** The text of the answer. The two services wrap it differently. */
-function answerText(via: Route['via'], reply: string): string {
+/** The text of the answer. */
+function answerText(reply: string): string {
   const r = JSON.parse(reply);
-  if (via === 'openrouter') {
-    if (r.error) throw new Error(`OpenRouter: ${r.error.message}`); // errors can arrive with status 200
-    return r.choices[0].message.content;
-  }
-  return (r.steps ?? [])
-    .filter((s: { type: string }) => s.type === 'model_output')
-    .flatMap((s: { content?: { type: string; text?: string }[] }) => s.content ?? [])
-    .filter((c: { type: string }) => c.type === 'text')
-    .map((c: { text?: string }) => c.text ?? '')
-    .join('');
+  if (r.error) throw new Error(`OpenRouter: ${r.error.message}`); // errors can arrive with status 200
+  return r.choices[0].message.content;
 }
 
 /** Sends the bill to one model and returns its checked answer. */
 async function askModel<T>(route: Route, file: Buffer, mime: string, signal: AbortSignal, task: Task<T>): Promise<T> {
-  const name = `${route.via} ${route.model}`;
-  const { url, headers, body } = (route.via === 'google' ? googleRequest : openRouterRequest)(route, file.toString('base64'), mime, task);
+  const { name } = route;
+  const { url, headers, body } = openRouterRequest(route, file.toString('base64'), mime, task);
   let status: number;
   let reply: string;
   try {
@@ -286,7 +265,7 @@ async function askModel<T>(route: Route, file: Buffer, mime: string, signal: Abo
   }
 
   try {
-    return task.parse(JSON.parse(answerText(route.via, reply)));
+    return task.parse(JSON.parse(answerText(reply)));
   } catch (e) {
     console.error(`${name} gave an unexpected answer:`, e instanceof Error ? e.message : e);
     throw new ExtractError('failed', 'The bill could not be read clearly. Try a sharper photo, or fill in the details yourself.');
