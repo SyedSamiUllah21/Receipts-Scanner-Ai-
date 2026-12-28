@@ -5,7 +5,7 @@ import { CATEGORIES, TIME_ZONE } from './config';
 import type { Extraction } from './types';
 
 export class ExtractError extends Error {
-  constructor(public code: 'no_key' | 'bad_key' | 'busy' | 'failed', message: string) {
+  constructor(public code: 'no_key' | 'bad_key' | 'used_up' | 'busy' | 'failed', message: string) {
     super(message);
   }
 }
@@ -106,42 +106,39 @@ const readTask = (): Task<Extraction> => ({ system: SYSTEM, ask: `Today is ${tod
 
 type Route = { model: string; key: string; name: string };
 
-/** Free OpenRouter models are paid for with the data: the provider may keep the bill and train on it. */
-const isFree = (route: Route) => route.model.endsWith(':free');
-
 /**
- * Where a bill can be read, in the order to try. Everything goes through OpenRouter: the free model with the main key,
- * then with the backup key, then the paid model with each key. The free model reads images only, so a PDF starts with the paid one.
+ * Where a photo can be read, in the order to try: a free OpenRouter model with the main key, then with the backup key.
+ * Only free models are used, so reading never costs money. They are paid for with the data: the provider may keep the bill and train on it.
  */
-function routes(mime: string): Route[] {
+function routes(): Route[] {
   const env = process.env;
-  const list = (models: string): Route[] =>
-    models.split(',').map((m) => m.trim()).filter(Boolean).flatMap((model) => [
-      { model, key: env.OPENROUTER_API_KEY ?? '', name: `${model} (main key)` },
-      { model, key: env.OPENROUTER_API_KEY_BACKUP ?? '', name: `${model} (backup key)` },
-    ]).filter((route) => route.key);
-  return [
-    ...(mime === 'application/pdf' ? [] : list(env.OPENROUTER_FREE_MODEL ?? 'particle-ai/particle-1:free')),
-    ...list(env.OPENROUTER_MODEL || 'google/gemini-3.5-flash-lite'),
-  ];
+  const models = (env.OPENROUTER_FREE_MODEL || 'particle-ai/particle-1:free').split(',').map((m) => m.trim()).filter((m) => m.endsWith(':free'));
+  return models.flatMap((model) => [
+    { model, key: env.OPENROUTER_API_KEY ?? '', name: `${model} (main key)` },
+    { model, key: env.OPENROUTER_API_KEY_BACKUP ?? '', name: `${model} (backup key)` },
+  ]).filter((route) => route.key);
 }
 
 const HEAD_START = 8_000; // how long an attempt gets before another one starts beside it
+const PAUSE = 5_000; // between tries once every route has refused
+const MAX_RUNNING = 2; // each answer counts towards the 50 free reads a day, so a slow bill may use two at most
+const MAX_FAILED = 4; // answers that could not be used count too. Refusals do not, so those are retried until the time is up
 const TIME_LIMIT = 48_000; // with TRN_LIMIT, must stay inside the route's 60 seconds
 const TRN_LIMIT = 8_000;
 
 /**
- * A model is sometimes overloaded or over its limit, and either refuses or hangs. Start with the first route, start
- * the next one early if it fails or is slow, and use whichever answers first.
+ * The free model is often overloaded, and either refuses or hangs. Start with the first route, start the next one early
+ * if it refuses or is slow, keep trying until the time is up, and use whichever answers first.
  */
 export async function readBill(file: Buffer, mime: string): Promise<Extraction> {
-  const list = routes(mime);
+  if (mime === 'application/pdf') throw new ExtractError('failed', 'PDFs cannot be read automatically. Upload a photo or screenshot of the bill, or fill in the details yourself.');
+  const list = routes();
   if (!list.length) throw new ExtractError('no_key', 'Automatic reading is not set up yet. Please fill in the details yourself.');
 
   const x = await firstAnswer(list, file, mime);
   const digits = x.vendor_trn?.length ?? 0;
   // Further from 15 digits it is another country's tax number, which repairTrn never changes.
-  if (x.vendor_trn && digits !== 15 && digits >= 13 && digits <= 17) x.vendor_trn = await rereadTrn(x.vendor_trn, list.filter((r) => !isFree(r)), file, mime);
+  if (x.vendor_trn && digits !== 15 && digits >= 13 && digits <= 17) x.vendor_trn = await rereadTrn(x.vendor_trn, list, file, mime);
   return x;
 }
 
@@ -149,28 +146,31 @@ function firstAnswer(list: Route[], file: Buffer, mime: string): Promise<Extract
   const stop = new AbortController();
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(TIME_LIMIT)]);
   return new Promise<Extraction>((resolve, reject) => {
-    const attempts = list.length * 2; // a second try for each route
     let started = 0;
+    let ended = 0;
     let failed = 0;
-    let badKeys = 0;
-    let timer: NodeJS.Timeout | undefined;
+    let dead = 0;
     let lastError: unknown;
+    let timer: NodeJS.Timeout | undefined;
     const next = () => {
       clearTimeout(timer);
-      if (signal.aborted && failed === started) return reject(lastError); // time ran out during a pause, so no attempt is left to report it
-      if (started >= attempts || signal.aborted) return;
+      if (signal.aborted && ended === started) return reject(lastError); // time ran out during a pause, so no attempt is left to report it
+      if (signal.aborted || started - ended >= MAX_RUNNING) return;
       const route = list[started++ % list.length];
       timer = setTimeout(next, HEAD_START);
       askModel(route, file, mime, signal, readTask()).then(
         (x) => { clearTimeout(timer); resolve(x); },
         (e) => {
-          failed++;
-          if (e.code === 'bad_key') badKeys++;
+          clearTimeout(timer);
+          ended++;
           lastError = e;
-          const allTried = started >= list.length; // when only one of the two keys is refused, the other still gets its second try
-          if (failed === attempts || signal.aborted || (allTried && badKeys === started)) { clearTimeout(timer); reject(e); }
-          else if (!allTried) next(); // go straight on, also when a slower attempt is still running
-          else if (failed === started) { clearTimeout(timer); timer = setTimeout(next, HEAD_START); } // every route has refused: pause before trying again
+          if (e.code === 'failed') failed++;
+          if (e.code === 'bad_key' || e.code === 'used_up') dead++;
+          const allTried = started >= list.length;
+          // When only one of the two keys is refused for good, the other one still gets more tries.
+          if (signal.aborted || failed === MAX_FAILED || (allTried && dead === started)) reject(e);
+          else if (allTried) timer = setTimeout(next, PAUSE);
+          else next();
         },
       );
     };
@@ -188,7 +188,7 @@ const TRN_SCHEMA = {
 const TrnResult = z.object({ numbers: z.array(z.object({ owner: z.string(), digits: z.array(z.string()) })) });
 
 /**
- * A model sometimes drops a digit from a run such as "0000". Asked for single digits Gemini rarely does, so ask it again.
+ * A model sometimes drops a digit from a run such as "0000". Asked for single digits it rarely does, so ask it again.
  * repairTrn only accepts 15 digits that match the first reading apart from what was dropped. Otherwise the first reading stays, and is flagged.
  */
 async function rereadTrn(trn: string, list: Route[], file: Buffer, mime: string): Promise<string> {
@@ -211,26 +211,24 @@ async function rereadTrn(trn: string, list: Route[], file: Buffer, mime: string)
 
 type Task<T> = { system: string; ask: string; schema: object; parse: (raw: unknown) => T };
 
-function openRouterRequest(route: Route, data: string, mime: string, task: Task<unknown>) {
-  const { model, key } = route;
+function openRouterRequest({ model, key }: Route, data: string, mime: string, task: Task<unknown>) {
   const url = `data:${mime};base64,${data}`;
   return {
     url: `${process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai'}/api/v1/chat/completions`,
     headers: { Authorization: `Bearer ${key}` },
     body: {
       model,
-      max_tokens: 8_000, // OpenRouter refuses a call if the credit left could not pay for this many
+      max_tokens: 8_000,
       messages: [
         { role: 'system', content: task.system },
         { role: 'user', content: [
           { type: 'text', text: task.ask },
-          mime === 'application/pdf' ? { type: 'file', file: { filename: 'bill.pdf', file_data: url } } : { type: 'image_url', image_url: { url } },
+          { type: 'image_url', image_url: { url } },
         ] },
       ],
       reasoning: { effort: 'low' },
       response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: task.schema } },
-      // Paid models must not keep bills for training. Free ones are refused under that rule, so it is lifted for them only.
-      provider: { require_parameters: true, data_collection: isFree(route) ? 'allow' : 'deny' },
+      provider: { require_parameters: true, data_collection: 'allow' }, // free models are refused without it
     },
   };
 }
@@ -260,7 +258,8 @@ async function askModel<T>(route: Route, file: Buffer, mime: string, signal: Abo
   if (status !== 200) {
     console.error(`${name} error ${status}:`, reply.slice(0, 500));
     if (status === 401 || status === 403 || /api key/i.test(reply)) throw new ExtractError('bad_key', 'The bill reader\'s API key was not accepted. Please fill in the details yourself.');
-    // 402 is OpenRouter out of credit: to the person using the app it is the same as a limit.
+    if (status === 429 && /per-day/i.test(reply)) throw new ExtractError('used_up', 'Today\'s free readings are used up. They start again at 4:00 am. Please fill in the details yourself.');
+    // 402 is a negative OpenRouter balance: to the person using the app it is the same as a limit.
     if (status === 429 || status === 402) throw new ExtractError('busy', 'Too many bills are being read at once. Wait a minute and try again, or fill in the details yourself.');
     if (status === 503) throw new ExtractError('busy', 'The bill reader is busy. Wait a moment and try again.');
     throw new ExtractError('failed', 'The bill could not be read. Try again, or fill in the details yourself.');

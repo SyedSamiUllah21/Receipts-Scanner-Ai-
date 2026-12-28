@@ -20,9 +20,9 @@ Without a key everything works except automatic reading; details are typed in by
 
 This is a demo: bills and claims stay in the visitor's own browser (`lib/db.ts`, IndexedDB). Another person or device
 does not see them, and clearing site data deletes them. The server only passes a bill to the models and keeps nothing.
-Photos go first to Particle-1, a free model on OpenRouter, and **its provider, Particle AI, may keep them and train on them**. If it fails or is slow,
-the backup key is tried, then the paid Gemini model on OpenRouter, which needs credit. PDFs go straight to the paid model. To turn the free model off, set `OPENROUTER_FREE_MODEL` to an empty value.
-There is no sign-in, so anyone with the link can use up the OpenRouter free limit and credit.
+Photos go to Particle-1, a free model on OpenRouter, and **its provider, Particle AI, may keep them and train on them**. If the main key
+is refused or slow, the backup key is tried. No paid model is used. PDFs can be attached, but their details are typed in by hand.
+There is no sign-in, so anyone with the link can use up the OpenRouter free limit.
 
 ## Deploy on Vercel
 

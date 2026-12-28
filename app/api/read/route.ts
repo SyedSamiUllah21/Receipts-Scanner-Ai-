@@ -14,7 +14,7 @@ function sniff(b: Buffer): string | null {
   return null;
 }
 
-/** Reads one bill. This server keeps nothing, but the free model it is sent to first may (see lib/gemini.ts). */
+/** Reads one bill. This server keeps nothing, but the free model it is sent to may (see lib/gemini.ts). */
 export async function POST(req: Request) {
   try {
     if (Number(req.headers.get('content-length') ?? 0) > MAX + 10_000) return fail(413, 'File is larger than 4 MB.');
